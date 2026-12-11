@@ -12,6 +12,7 @@ import {
   type AdminPanelTab,
 } from "./components/AdminManagementModal";
 import { AuthModal } from "./components/AuthModal";
+import { CreateQuestionScreen } from "./components/CreateQuestionScreen";
 import { Header, type AppView } from "./components/Header";
 import { AppSidebar } from "./components/AppSidebar";
 import { Dashboard } from "./components/Dashboard";
@@ -67,6 +68,10 @@ function readInitialRouteFromUrl(): {
 
   if (viewParam === "minhas-questoes") {
     return { view: "my-questions", context: null };
+  }
+
+  if (viewParam === "nova-questao") {
+    return { view: "create-question", context: null };
   }
 
   if (areaSlug || searchQuery || parsedYear || viewParam === "simulado") {
@@ -234,6 +239,17 @@ function AppContent() {
     setRouteState({ view: "my-questions", context: null });
   }, []);
 
+  const handleNavigateCreateQuestion = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        { view: "create-question" },
+        "",
+        `${window.location.pathname}?view=nova-questao`,
+      );
+    }
+    setRouteState({ view: "create-question", context: null });
+  }, []);
+
   const handleRestart = () => {
     restart();
     setIsResultsOpen(false);
@@ -314,6 +330,7 @@ function AppContent() {
         onCloseMobile={() => setIsMobileNavOpen(false)}
         onNavigateHome={handleNavigateHome}
         onNavigateMyQuestions={handleNavigateMyQuestions}
+        onNavigateCreateQuestion={handleNavigateCreateQuestion}
         onStartSimulado={handleNavigateToSimulado}
         onOpenMetrics={() => setIsMetricsOpen(true)}
         onOpenAdminPanel={(tab) => setAdminPanelTab(tab)}
@@ -338,7 +355,17 @@ function AppContent() {
         {activeView === "dashboard" ? (
           <Dashboard user={user} answers={answers} onStartSimulado={handleNavigateToSimulado} />
         ) : activeView === "my-questions" ? (
-          <MyQuestionsScreen user={user} onNavigateHome={handleNavigateHome} />
+          <MyQuestionsScreen
+            user={user}
+            onNavigateHome={handleNavigateHome}
+            onNavigateCreateQuestion={handleNavigateCreateQuestion}
+          />
+        ) : activeView === "create-question" ? (
+          <CreateQuestionScreen
+            user={user}
+            onNavigateHome={handleNavigateHome}
+            onNavigateMyQuestions={handleNavigateMyQuestions}
+          />
         ) : (
           <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
             {/* Linha de contexto, filtro rápido por ano e retorno */}

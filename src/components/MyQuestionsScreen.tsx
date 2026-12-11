@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Eye,
   FileEdit,
+  FilePlus2,
   FileText,
   Filter,
   Loader2,
@@ -34,6 +35,7 @@ import { MyQuestionEditModal } from "./MyQuestionEditModal";
 interface MyQuestionsScreenProps {
   readonly user: AppUser;
   readonly onNavigateHome: () => void;
+  readonly onNavigateCreateQuestion: () => void;
 }
 
 function formatDate(isoDate: string): string {
@@ -59,7 +61,11 @@ function getStatementPreview(question: ProfessorQuestion): string {
   return prompt || context || "Enunciado não informado.";
 }
 
-export function MyQuestionsScreen({ user, onNavigateHome }: MyQuestionsScreenProps) {
+export function MyQuestionsScreen({
+  user,
+  onNavigateHome,
+  onNavigateCreateQuestion,
+}: MyQuestionsScreenProps) {
   const [questions, setQuestions] = useState<ProfessorQuestion[]>([]);
   const [statusFilter, setStatusFilter] = useState<EditorialStatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -262,7 +268,15 @@ export function MyQuestionsScreen({ user, onNavigateHome }: MyQuestionsScreenPro
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onNavigateCreateQuestion}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Nova questão
+          </button>
           <button
             type="button"
             onClick={() => void loadMyQuestions()}
@@ -486,6 +500,16 @@ export function MyQuestionsScreen({ user, onNavigateHome }: MyQuestionsScreenPro
             Assim que você criar questões como rascunho ou enviá-las para revisão, todas aparecerão
             aqui com seus respectivos status editoriais.
           </p>
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={onNavigateCreateQuestion}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Cadastrar primeira questão
+            </button>
+          </div>
         </section>
       ) : filteredQuestions.length === 0 ? (
         /* Estado de lista vazia após aplicar filtro */

@@ -13,7 +13,7 @@ import type { ExamMeta, StudentProfile } from "../types/question";
 import type { SimuladoStats } from "../hooks/useSimulado";
 import { cn } from "../lib/utils";
 
-export type AppView = "dashboard" | "simulado" | "my-questions";
+export type AppView = "dashboard" | "simulado" | "my-questions" | "create-question";
 
 function getRoleCaption(user: AppUser): string {
   switch (user.role) {
@@ -83,6 +83,7 @@ export function Header({
 }: HeaderProps) {
   const isDashboard = activeView === "dashboard";
   const isMyQuestions = activeView === "my-questions";
+  const isCreateQuestion = activeView === "create-question";
   const isSimulado = activeView === "simulado";
   const roleBadge = getRoleBadge(user);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -136,7 +137,9 @@ export function Header({
                   ? "Início"
                   : isMyQuestions
                     ? "Minhas questões"
-                    : (activeAreaTitle ?? exam.title)}
+                    : isCreateQuestion
+                      ? "Publicar questão"
+                      : (activeAreaTitle ?? exam.title)}
               </p>
               <span className="hidden rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-700 ring-1 ring-inset ring-brand-100 sm:inline">
                 {exam.course}
@@ -155,7 +158,9 @@ export function Header({
                 ? "Provas anteriores e questões por disciplina"
                 : isMyQuestions
                   ? "Acompanhe seus status editoriais e gerencie suas questões"
-                  : `${stats.answered} de ${stats.total} respondidas (${stats.progressPercent}%)`}
+                  : isCreateQuestion
+                    ? "Cadastre novas questões como rascunho ou envie para revisão"
+                    : `${stats.answered} de ${stats.total} respondidas (${stats.progressPercent}%)`}
             </p>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
   Code2,
   Cpu,
   Database,
+  FilePlus2,
   FileText,
   GitFork,
   GraduationCap,
@@ -54,6 +55,7 @@ interface AppSidebarProps {
   readonly onCloseMobile: () => void;
   readonly onNavigateHome: () => void;
   readonly onNavigateMyQuestions: () => void;
+  readonly onNavigateCreateQuestion: () => void;
   readonly onStartSimulado: (context?: SimuladoNavigationContext) => void;
   readonly onOpenMetrics: () => void;
   readonly onOpenAdminPanel: (tab: AdminPanelTab) => void;
@@ -70,6 +72,7 @@ export function AppSidebar({
   onCloseMobile,
   onNavigateHome,
   onNavigateMyQuestions,
+  onNavigateCreateQuestion,
   onStartSimulado,
   onOpenMetrics,
   onOpenAdminPanel,
@@ -495,7 +498,7 @@ export function AppSidebar({
           </div>
         </nav>
 
-        <RoleGuard allowedRoles={["PROFESSOR", "ADMIN"]}>
+        <RoleGuard allowedRoles={["PROFESSOR"]}>
           <div className="mt-4 border-t border-slate-100 pt-3">
             {expanded && (
               <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -503,18 +506,20 @@ export function AppSidebar({
               </p>
             )}
             <div className="space-y-1">
-              <RoleGuard allowedRoles={["PROFESSOR"]}>
-                {renderRoleAction(expanded, FileText, "Minhas questões", onNavigateMyQuestions, {
-                  active: activeView === "my-questions",
-                  title: "Minhas questões",
-                })}
-              </RoleGuard>
-              <RoleGuard allowedRoles={["PROFESSOR", "ADMIN"]} requireVerifiedProfessor>
-                {renderRoleAction(expanded, ShieldCheck, "Publicar questão", () => undefined, {
-                  disabled: true,
-                  title: "Em breve: autoria de questões",
-                })}
-              </RoleGuard>
+              {renderRoleAction(expanded, FileText, "Minhas questões", onNavigateMyQuestions, {
+                active: activeView === "my-questions",
+                title: "Minhas questões",
+              })}
+              {renderRoleAction(
+                expanded,
+                FilePlus2,
+                "Publicar questão",
+                onNavigateCreateQuestion,
+                {
+                  active: activeView === "create-question",
+                  title: "Publicar questão",
+                },
+              )}
               {user.role === "PROFESSOR" && !user.isVerified && expanded && (
                 <p className="mx-1 mt-1.5 flex items-start gap-1.5 rounded-xl bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
