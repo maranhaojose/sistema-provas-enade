@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   Calendar,
   CheckCircle2,
   Eye,
@@ -11,6 +12,7 @@ import {
   Filter,
   Loader2,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -18,15 +20,17 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { questionService } from "../services/question.service";
+import { filterProfessorQuestions, questionService } from "../services/question.service";
 import type { AppUser } from "../types/user";
 import {
   DIFFICULTY_LABELS,
   EDITORIAL_STATUS_META,
   EDITORIAL_STATUS_ORDER,
+  EMPTY_PROFESSOR_QUESTION_FILTERS,
   type EditorialStatus,
   type EditorialStatusFilter,
   type ProfessorQuestion,
+  type ProfessorQuestionFilters,
 } from "../types/professorQuestion";
 import { cn } from "../lib/utils";
 import {
@@ -72,8 +76,9 @@ export function MyQuestionsScreen({
   onNavigateCreateQuestion,
 }: MyQuestionsScreenProps) {
   const [questions, setQuestions] = useState<ProfessorQuestion[]>([]);
-  const [statusFilter, setStatusFilter] = useState<EditorialStatusFilter>("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState<ProfessorQuestionFilters>(
+    EMPTY_PROFESSOR_QUESTION_FILTERS,
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{
@@ -88,6 +93,10 @@ export function MyQuestionsScreen({
   const [submittingReviewId, setSubmittingReviewId] = useState<string | null>(null);
 
   const isProfessor = user.role === "PROFESSOR";
+  const expectedAuthorIds = useMemo(
+    () => [user.profileId, user.id].filter(Boolean),
+    [user.id, user.profileId],
+  );
 
   const loadMyQuestions = useCallback(async () => {
     if (!isProfessor) {
@@ -99,7 +108,6 @@ export function MyQuestionsScreen({
     setError(null);
 
     try {
-      const expectedAuthorIds = [user.profileId, user.id].filter(Boolean);
       const data = await questionService.listMine({ expectedAuthorIds });
       // Ordena das mais recentes para as mais antigas
       const sorted = [...data].sort(
@@ -115,7 +123,7 @@ export function MyQuestionsScreen({
     } finally {
       setIsLoading(false);
     }
-  }, [isProfessor, user.id, user.profileId]);
+  }, [expectedAuthorIds, isProfessor]);
 
   useEffect(() => {
     void loadMyQuestions();
@@ -139,30 +147,69 @@ export function MyQuestionsScreen({
     return counts;
   }, [questions]);
 
-  const filteredQuestions = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLowerCase();
-
-    return questions.filter((question) => {
-      if (question.deletedAt !== null) {
-        return false;
+  const availableAreas = useMemo(() => {
+    const unique = new Set<string>();
+    for (const item of questions) {
+      if (item.deletedAt === null && item.area.trim().length > 0) {
+        unique.add(item.area.trim());
       }
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [questions]);
 
-      if (statusFilter !== "ALL" && question.status !== statusFilter) {
-        return false;
+  const availableSubjects = useMemo(() => {
+    const unique = new Set<string>();
+    const normalizedArea = filters.area.trim().toLowerCase();
+    for (const item of questions) {
+      if (item.deletedAt !== null || !item.subject) {
+        continue;
       }
-
-      if (!normalizedSearch) {
-        return true;
+      if (normalizedArea && item.area.trim().toLowerCase() !== normalizedArea) {
+        continue;
       }
+      unique.add(item.subject.trim());
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [filters.area, questions]);
 
-      return (
-        question.prompt.toLowerCase().includes(normalizedSearch) ||
-        question.contextText.toLowerCase().includes(normalizedSearch) ||
-        question.area.toLowerCase().includes(normalizedSearch) ||
-        (question.rejectionReason?.toLowerCase().includes(normalizedSearch) ?? false)
-      );
+  const hasAnySubjects = useMemo(
+    () => questions.some((item) => item.deletedAt === null && Boolean(item.subject)),
+    [questions],
+  );
+
+  const hasActiveFilters =
+    filters.status !== "ALL" ||
+    filters.area.trim().length > 0 ||
+    filters.subject.trim().length > 0 ||
+    filters.searchQuery.trim().length > 0;
+
+  const clearAllFilters = () => {
+    setFilters(EMPTY_PROFESSOR_QUESTION_FILTERS);
+  };
+
+  const handleAreaFilterChange = (nextArea: string) => {
+    setFilters((previous) => {
+      const subjectStillMatches =
+        !previous.subject ||
+        questions.some(
+          (item) =>
+            item.deletedAt === null &&
+            (!nextArea || item.area.trim().toLowerCase() === nextArea.trim().toLowerCase()) &&
+            item.subject?.trim().toLowerCase() === previous.subject.trim().toLowerCase(),
+        );
+
+      return {
+        ...previous,
+        area: nextArea,
+        subject: subjectStillMatches ? previous.subject : "",
+      };
     });
-  }, [questions, searchQuery, statusFilter]);
+  };
+
+  const filteredQuestions = useMemo(
+    () => filterProfessorQuestions(questions, filters, expectedAuthorIds),
+    [expectedAuthorIds, filters, questions],
+  );
 
   const syncQuestionInList = useCallback((updated: ProfessorQuestion) => {
     setQuestions((previous) =>
@@ -380,105 +427,215 @@ export function MyQuestionsScreen({
         </div>
       )}
 
-      {/* Barra de filtros por status editorial e busca */}
+      {/* Barra de filtros combinados: estado editorial, disciplina, assunto e busca no enunciado */}
       <section
         aria-label="Filtros das minhas questões"
-        className="mb-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card"
+        className="mb-5 space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card"
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status editorial">
-            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              Status:
-            </span>
+        {/* Linha 1: Filtro por estado editorial */}
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filtrar por estado editorial"
+        >
+          <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+            Estado:
+          </span>
 
-            <button
-              type="button"
-              onClick={() => setStatusFilter("ALL")}
-              aria-pressed={statusFilter === "ALL"}
+          <button
+            type="button"
+            onClick={() => setFilters((prev) => ({ ...prev, status: "ALL" }))}
+            aria-pressed={filters.status === "ALL"}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition",
+              filters.status === "ALL"
+                ? "bg-slate-900 text-white shadow-sm"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
+            )}
+          >
+            <span>Todos</span>
+            <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition",
-                statusFilter === "ALL"
-                  ? "bg-slate-900 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
+                "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                filters.status === "ALL"
+                  ? "bg-white/20 text-white"
+                  : "bg-white text-slate-600",
               )}
             >
-              <span>Todos</span>
-              <span
+              {statusCounts.ALL}
+            </span>
+          </button>
+
+          {EDITORIAL_STATUS_ORDER.map((status: EditorialStatus) => {
+            const meta = EDITORIAL_STATUS_META[status];
+            const isSelected = filters.status === status;
+
+            return (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, status }))}
+                aria-pressed={isSelected}
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
-                  statusFilter === "ALL"
-                    ? "bg-white/20 text-white"
-                    : "bg-white text-slate-600",
+                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition",
+                  isSelected
+                    ? "bg-brand-600 text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
                 )}
               >
-                {statusCounts.ALL}
-              </span>
-            </button>
-
-            {EDITORIAL_STATUS_ORDER.map((status: EditorialStatus) => {
-              const meta = EDITORIAL_STATUS_META[status];
-              const isSelected = statusFilter === status;
-
-              return (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setStatusFilter(status)}
-                  aria-pressed={isSelected}
+                <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition",
-                    isSelected
-                      ? "bg-brand-600 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
+                    "h-1.5 w-1.5 rounded-full",
+                    isSelected ? "bg-white" : meta.dotClassName,
+                  )}
+                  aria-hidden="true"
+                />
+                <span>{meta.label}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                    isSelected ? "bg-white/20 text-white" : "bg-white text-slate-600",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full",
-                      isSelected ? "bg-white" : meta.dotClassName,
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span>{meta.label}</span>
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
-                      isSelected ? "bg-white/20 text-white" : "bg-white text-slate-600",
-                    )}
-                  >
-                    {statusCounts[status]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {statusCounts[status]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="relative w-full lg:w-72">
+        {/* Linha 2: Disciplina, Assunto (quando disponível), Busca no enunciado e Limpar */}
+        <div className="flex flex-col gap-2.5 border-t border-slate-100 pt-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
               type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Buscar por enunciado ou disciplina..."
-              aria-label="Buscar nas minhas questões"
+              value={filters.searchQuery}
+              onChange={(event) =>
+                setFilters((prev) => ({ ...prev, searchQuery: event.target.value }))
+              }
+              placeholder="Pesquisar pelo texto do enunciado..."
+              aria-label="Pesquisar questões pelo texto do enunciado"
               className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-8 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
             />
-            {searchQuery && (
+            {filters.searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Limpar busca"
+                onClick={() => setFilters((prev) => ({ ...prev, searchQuery: "" }))}
+                aria-label="Limpar pesquisa por enunciado"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-700"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <select
+              aria-label="Filtrar por disciplina"
+              value={filters.area}
+              onChange={(event) => handleAreaFilterChange(event.target.value)}
+              disabled={availableAreas.length === 0}
+              className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-700 transition focus:border-brand-500 focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <option value="">Todas as disciplinas</option>
+              {availableAreas.map((areaName) => (
+                <option key={areaName} value={areaName}>
+                  {areaName}
+                </option>
+              ))}
+            </select>
+
+            {hasAnySubjects && (
+              <select
+                aria-label="Filtrar por assunto"
+                value={filters.subject}
+                onChange={(event) =>
+                  setFilters((prev) => ({ ...prev, subject: event.target.value }))
+                }
+                disabled={availableSubjects.length === 0}
+                className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-700 transition focus:border-brand-500 focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">Todos os assuntos</option>
+                {availableSubjects.map((subjectName) => (
+                  <option key={subjectName} value={subjectName}>
+                    {subjectName}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Limpar filtros
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Resumo dos filtros ativos combinados */}
+        {hasActiveFilters && !isLoading && !error && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[11px]">
+            <span className="font-semibold text-slate-500">
+              Exibindo <strong className="text-slate-800">{filteredQuestions.length}</strong> de{" "}
+              <strong className="text-slate-800">{questions.length}</strong>{" "}
+              {questions.length === 1 ? "questão" : "questões"}:
+            </span>
+
+            {filters.status !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, status: "ALL" }))}
+                className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 font-bold text-brand-700 ring-1 ring-inset ring-brand-100 transition hover:bg-brand-100"
+              >
+                Estado: {EDITORIAL_STATUS_META[filters.status].label}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+
+            {filters.area && (
+              <button
+                type="button"
+                onClick={() => handleAreaFilterChange("")}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-bold text-slate-700 transition hover:bg-slate-200"
+              >
+                Disciplina: {filters.area}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+
+            {filters.subject && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, subject: "" }))}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-bold text-slate-700 transition hover:bg-slate-200"
+              >
+                Assunto: {filters.subject}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+
+            {filters.searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, searchQuery: "" }))}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-bold text-slate-700 transition hover:bg-slate-200"
+              >
+                Enunciado: &ldquo;{filters.searchQuery.trim()}&rdquo;
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Estado de carregamento */}
@@ -558,31 +715,38 @@ export function MyQuestionsScreen({
           </div>
         </section>
       ) : filteredQuestions.length === 0 ? (
-        /* Estado de lista vazia após aplicar filtro */
+        /* Estado de lista vazia após aplicar filtros combinados */
         <section className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center shadow-card">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
             <Filter className="h-6 w-6" aria-hidden="true" />
           </div>
           <h2 className="mt-4 text-base font-bold text-slate-900">
-            Nenhuma questão encontrada para o filtro aplicado
+            Nenhuma questão encontrada para os filtros aplicados
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
-            {statusFilter !== "ALL"
-              ? `Não há questões com status "${EDITORIAL_STATUS_META[statusFilter].label}"${
-                  searchQuery.trim() ? ` correspondentes a "${searchQuery.trim()}"` : ""
-                }.`
-              : `Nenhuma questão corresponde à busca "${searchQuery.trim()}".`}
+            Não encontramos questões com a combinação atual de{" "}
+            {[
+              filters.status !== "ALL"
+                ? `estado "${EDITORIAL_STATUS_META[filters.status].label}"`
+                : null,
+              filters.area ? `disciplina "${filters.area}"` : null,
+              filters.subject ? `assunto "${filters.subject}"` : null,
+              filters.searchQuery.trim()
+                ? `enunciado contendo "${filters.searchQuery.trim()}"`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(", ") || "filtros selecionados"}
+            .
           </p>
           <div className="mt-5 flex justify-center">
             <button
               type="button"
-              onClick={() => {
-                setStatusFilter("ALL");
-                setSearchQuery("");
-              }}
+              onClick={clearAllFilters}
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800"
             >
-              Limpar filtros
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar todos os filtros
             </button>
           </div>
         </section>
@@ -613,6 +777,13 @@ export function MyQuestionsScreen({
                       <Tag className="h-3 w-3" aria-hidden="true" />
                       {question.area}
                     </span>
+
+                    {question.subject && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-100">
+                        <BookOpen className="h-3 w-3" aria-hidden="true" />
+                        {question.subject}
+                      </span>
+                    )}
 
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                       {DIFFICULTY_LABELS[question.difficulty]}
