@@ -26,6 +26,8 @@ export interface Alternative {
 
 export interface Question {
   readonly id: string;
+  /** Estado editorial opcional; estudantes visualizam apenas questões publicadas. */
+  readonly editorialStatus?: "DRAFT" | "PENDING" | "PUBLISHED" | "REJECTED";
   /** Slug da área/tema correspondente no JSON, ex.: "banco-de-dados". */
   readonly areaSlug?: string;
   /** Macroárea da questão, ex.: "Desenvolvimento". */

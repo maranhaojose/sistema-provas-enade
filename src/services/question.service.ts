@@ -22,12 +22,19 @@ interface RawAlternative {
 interface RawPermissions {
   readonly canEdit?: boolean;
   readonly canDelete?: boolean;
+  readonly canSubmit?: boolean;
 }
 
 export interface RawProfessorQuestion {
   readonly id: string;
   readonly authorId?: string | null;
-  readonly author?: { readonly id?: string; readonly userId?: string } | null;
+  readonly authorName?: string | null;
+  readonly author?: {
+    readonly id?: string;
+    readonly userId?: string;
+    readonly name?: string;
+    readonly user?: { readonly name?: string } | null;
+  } | null;
   readonly number?: number;
   readonly area?: string;
   readonly subject?: string;
@@ -41,8 +48,8 @@ export interface RawProfessorQuestion {
   readonly correctLetter?: string;
   readonly explanation?: string;
   readonly alternatives?: readonly RawAlternative[];
-  readonly status?: string;
-  readonly editorialStatus?: string;
+  readonly status?: string | null;
+  readonly editorialStatus?: string | null;
   readonly rejectionReason?: string | null;
   readonly rejectedReason?: string | null;
   readonly reviewComment?: string | null;
@@ -51,15 +58,28 @@ export interface RawProfessorQuestion {
   readonly deletedAt?: string | null;
   readonly canEdit?: boolean;
   readonly canDelete?: boolean;
+  readonly canSubmit?: boolean;
   readonly permissions?: RawPermissions;
 }
 
-function normalizeStatus(rawStatus?: string): EditorialStatus {
-  const upper = rawStatus?.trim().toUpperCase();
-  if (upper && VALID_STATUSES.includes(upper as EditorialStatus)) {
-    return upper as EditorialStatus;
+/**
+ * Lê o estado editorial estritamente a partir do valor retornado pelo backend,
+ * sem inferir ou assumir um estado padrão no cliente.
+ */
+function parseBackendStatus(rawStatus?: string | null): {
+  readonly status: EditorialStatus | null;
+  readonly rawStatus: string | null;
+} {
+  if (typeof rawStatus !== "string" || rawStatus.trim().length === 0) {
+    return { status: null, rawStatus: null };
   }
-  return "DRAFT";
+
+  const upper = rawStatus.trim().toUpperCase();
+  if (VALID_STATUSES.includes(upper as EditorialStatus)) {
+    return { status: upper as EditorialStatus, rawStatus: upper };
+  }
+
+  return { status: null, rawStatus: rawStatus.trim() };
 }
 
 function normalizeDifficulty(rawDifficulty?: string): QuestionDifficultyApi {
@@ -112,32 +132,41 @@ function normalizeAlternatives(
 
 function resolvePermissions(
   raw: RawProfessorQuestion,
-  status: EditorialStatus,
+  status: EditorialStatus | null,
 ): ProfessorQuestionPermissions {
   const backendCanEdit = raw.permissions?.canEdit ?? raw.canEdit;
   const backendCanDelete = raw.permissions?.canDelete ?? raw.canDelete;
+  const backendCanSubmit = raw.permissions?.canSubmit ?? raw.canSubmit;
 
   return {
     // Regras de negócio: questões em rascunho permitem edição; respeita explicitamente
     // o valor retornado pelo backend quando presente.
     canEdit: typeof backendCanEdit === "boolean" ? backendCanEdit : status === "DRAFT",
-    // Quando o backend não envia flag explícita, evita sugerir remoção em publicadas/em revisão.
+    // Quando o backend não envia flag explícita, evita sugerir remoção em publicadas/aguardando revisão.
     canDelete:
       typeof backendCanDelete === "boolean"
         ? backendCanDelete
         : status === "DRAFT" || status === "REJECTED",
+    // Rascunhos podem ser enviados para revisão editorial.
+    canSubmit: typeof backendCanSubmit === "boolean" ? backendCanSubmit : status === "DRAFT",
   };
 }
 
 export function normalizeProfessorQuestion(raw: RawProfessorQuestion): ProfessorQuestion {
-  const status = normalizeStatus(raw.status ?? raw.editorialStatus);
+  const parsedStatus = parseBackendStatus(raw.status ?? raw.editorialStatus);
   const rawReason = raw.rejectionReason ?? raw.rejectedReason ?? raw.reviewComment ?? null;
   const rejectionReason =
     typeof rawReason === "string" && rawReason.trim().length > 0 ? rawReason.trim() : null;
+  const authorName =
+    raw.authorName?.trim() ||
+    raw.author?.name?.trim() ||
+    raw.author?.user?.name?.trim() ||
+    null;
 
   return {
     id: raw.id,
     authorId: raw.authorId ?? raw.author?.id ?? null,
+    authorName,
     number: raw.number,
     area: raw.area?.trim() || raw.subject?.trim() || "Sem disciplina",
     areaSlug: raw.areaSlug ?? null,
@@ -151,12 +180,13 @@ export function normalizeProfessorQuestion(raw: RawProfessorQuestion): Professor
     correctLetter: normalizeLetter(raw.correctLetter),
     explanation: raw.explanation ?? "",
     alternatives: normalizeAlternatives(raw.alternatives),
-    status,
+    status: parsedStatus.status,
+    rawStatus: parsedStatus.rawStatus,
     rejectionReason,
     createdAt: raw.createdAt ?? new Date().toISOString(),
     updatedAt: raw.updatedAt ?? raw.createdAt ?? new Date().toISOString(),
     deletedAt: raw.deletedAt ?? null,
-    permissions: resolvePermissions(raw, status),
+    permissions: resolvePermissions(raw, parsedStatus.status),
   };
 }
 
@@ -293,5 +323,77 @@ export const questionService = {
     await apiRequest<unknown>(`/questions/${encodeURIComponent(questionId)}`, {
       method: "DELETE",
     });
+  },
+
+  /**
+   * Professor envia um rascunho para revisão editorial.
+   * Sempre utiliza o estado retornado pelo backend (sem determinar no cliente).
+   */
+  async submitForReview(questionId: string): Promise<ProfessorQuestion> {
+    const response = await apiRequest<unknown>(
+      `/questions/${encodeURIComponent(questionId)}/submit`,
+      { method: "PATCH" },
+    );
+    const raw = extractSingleQuestion(response);
+    if (raw) {
+      return normalizeProfessorQuestion(raw);
+    }
+    return this.getById(questionId);
+  },
+
+  /**
+   * Lista questões para revisão editorial da Administração (todos os estados).
+   */
+  async listForReview(options: { readonly status?: EditorialStatus } = {}): Promise<
+    ProfessorQuestion[]
+  > {
+    const params = new URLSearchParams();
+    if (options.status) {
+      params.set("status", options.status);
+    }
+
+    const query = params.toString();
+    const response = await apiRequest<unknown>(
+      `/admin/questions${query ? `?${query}` : ""}`,
+    );
+
+    return extractQuestionList(response)
+      .map(normalizeProfessorQuestion)
+      .filter((question) => question.deletedAt === null);
+  },
+
+  /**
+   * Administrador aprova uma questão em revisão.
+   * O novo estado exibido provém exclusivamente da resposta do backend.
+   */
+  async approve(questionId: string): Promise<ProfessorQuestion> {
+    const response = await apiRequest<unknown>(
+      `/admin/questions/${encodeURIComponent(questionId)}/approve`,
+      { method: "PATCH" },
+    );
+    const raw = extractSingleQuestion(response);
+    if (raw) {
+      return normalizeProfessorQuestion(raw);
+    }
+    return this.getById(questionId);
+  },
+
+  /**
+   * Administrador rejeita uma questão em revisão informando o motivo.
+   * O novo estado e motivo exibidos provêm exclusivamente da resposta do backend.
+   */
+  async reject(questionId: string, rejectionReason: string): Promise<ProfessorQuestion> {
+    const response = await apiRequest<unknown>(
+      `/admin/questions/${encodeURIComponent(questionId)}/reject`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ rejectionReason: rejectionReason.trim() }),
+      },
+    );
+    const raw = extractSingleQuestion(response);
+    if (raw) {
+      return normalizeProfessorQuestion(raw);
+    }
+    return this.getById(questionId);
   },
 };

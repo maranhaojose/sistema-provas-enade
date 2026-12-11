@@ -51,6 +51,15 @@ export const student: StudentProfile = {
 };
 
 /**
+ * Garante que estudantes jamais visualizem questões em rascunho, aguardando revisão
+ * ou rejeitadas. Questões do banco estático oficial (sem status editorial explícito)
+ * ou marcadas como `PUBLISHED` pelo backend permanecem visíveis.
+ */
+export function isQuestionPublishedForStudents(question: Question): boolean {
+  return !question.editorialStatus || question.editorialStatus === "PUBLISHED";
+}
+
+/**
  * Filtra o banco de questões de acordo com o contexto de navegação
  * (por ano do ENADE, por tema/disciplina, categoria, dificuldade ou termo de busca).
  */
@@ -58,8 +67,10 @@ export function filterQuestionsByContext(
   allQuestions: readonly Question[],
   context?: SimuladoNavigationContext | null,
 ): readonly Question[] {
+  const publishedQuestions = allQuestions.filter(isQuestionPublishedForStudents);
+
   if (!context) {
-    return allQuestions;
+    return publishedQuestions;
   }
 
   const normalizedQuery = context.searchQuery?.trim().toLowerCase() ?? "";
@@ -68,7 +79,7 @@ export function filterQuestionsByContext(
     context.areaSlug !== "simulado-geral" &&
     !context.areaSlug?.startsWith("enade-");
 
-  const filtered = allQuestions.filter((question) => {
+  const filtered = publishedQuestions.filter((question) => {
     if (typeof context.year === "number" && question.year !== context.year) {
       return false;
     }

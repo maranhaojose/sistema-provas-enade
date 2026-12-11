@@ -18,11 +18,13 @@ export interface ProfessorQuestionAlternative {
 export interface ProfessorQuestionPermissions {
   readonly canEdit: boolean;
   readonly canDelete: boolean;
+  readonly canSubmit: boolean;
 }
 
 export interface ProfessorQuestion {
   readonly id: string;
   readonly authorId: string | null;
+  readonly authorName: string | null;
   readonly number?: number;
   readonly area: string;
   readonly areaSlug?: string | null;
@@ -33,7 +35,10 @@ export interface ProfessorQuestion {
   readonly correctLetter: AlternativeLetter;
   readonly explanation: string;
   readonly alternatives: readonly ProfessorQuestionAlternative[];
-  readonly status: EditorialStatus;
+  /** Estado editorial retornado diretamente pelo backend (nunca inferido no cliente). */
+  readonly status: EditorialStatus | null;
+  /** Valor bruto enviado pela API quando não corresponde a um estado conhecido. */
+  readonly rawStatus: string | null;
   readonly rejectionReason: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -87,9 +92,9 @@ export const EDITORIAL_STATUS_META: Record<
     dotClassName: "bg-slate-500",
   },
   PENDING: {
-    label: "Em revisão",
-    shortLabel: "Pendente",
-    description: "Aguardando análise editorial da coordenação.",
+    label: "Aguardando revisão",
+    shortLabel: "Aguardando revisão",
+    description: "Enviada para análise editorial da coordenação.",
     badgeClassName: "bg-amber-50 text-amber-800 ring-amber-200",
     dotClassName: "bg-amber-500",
   },
