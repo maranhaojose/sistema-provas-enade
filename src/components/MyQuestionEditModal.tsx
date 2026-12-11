@@ -40,6 +40,7 @@ export function MyQuestionEditModal({
   onSaved,
 }: MyQuestionEditModalProps) {
   const [area, setArea] = useState("");
+  const [subject, setSubject] = useState("");
   const [difficulty, setDifficulty] = useState<QuestionDifficultyApi>("medium");
   const [contextText, setContextText] = useState("");
   const [supportText, setSupportText] = useState("");
@@ -60,6 +61,7 @@ export function MyQuestionEditModal({
   useEffect(() => {
     if (!question) return;
     setArea(question.area);
+    setSubject(question.subject ?? "");
     setDifficulty(question.difficulty);
     setContextText(question.contextText);
     setSupportText(question.supportText ?? "");
@@ -133,6 +135,7 @@ export function MyQuestionEditModal({
       const updated = await questionService.updateDraft(question.id, {
         area: trimmedArea,
         areaSlug: matchedArea?.slug ?? question.areaSlug ?? null,
+        subject: subject.trim() || null,
         difficulty,
         contextText: trimmedContext || trimmedPrompt,
         supportText: supportText.trim() || null,
@@ -221,7 +224,7 @@ export function MyQuestionEditModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <label className="block text-xs font-bold text-slate-700">
                 Disciplina / Área
                 <input
@@ -238,6 +241,17 @@ export function MyQuestionEditModal({
                     <option key={studyArea.slug} value={studyArea.title} />
                   ))}
                 </datalist>
+              </label>
+
+              <label className="block text-xs font-bold text-slate-700">
+                Assunto / Tópico (opcional)
+                <input
+                  type="text"
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                  placeholder="Ex.: Normalização, SQL"
+                  className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-none"
+                />
               </label>
 
               <label className="block text-xs font-bold text-slate-700">

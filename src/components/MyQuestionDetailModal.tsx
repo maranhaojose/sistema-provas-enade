@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertCircle,
+  BookOpen,
   Calendar,
   CheckCircle2,
   Clock,
@@ -155,6 +156,12 @@ export function MyQuestionDetailModal({
                 <Tag className="h-3 w-3" aria-hidden="true" />
                 {detailedQuestion.area}
               </span>
+              {detailedQuestion.subject && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-100">
+                  <BookOpen className="h-3 w-3" aria-hidden="true" />
+                  {detailedQuestion.subject}
+                </span>
+              )}
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
                 {DIFFICULTY_LABELS[detailedQuestion.difficulty]}
               </span>
