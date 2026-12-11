@@ -20,13 +20,16 @@ import { questionService } from "../services/question.service";
 import type { AlternativeLetter } from "../types/question";
 import {
   DIFFICULTY_LABELS,
-  EDITORIAL_STATUS_META,
   type CreateQuestionStatus,
   type ProfessorQuestion,
   type QuestionDifficultyApi,
 } from "../types/professorQuestion";
 import type { AppUser } from "../types/user";
 import { cn } from "../lib/utils";
+import {
+  EditorialStatusBadge,
+  getEditorialStatusDescription,
+} from "./EditorialStatusBadge";
 
 const ALTERNATIVE_LETTERS: readonly AlternativeLetter[] = ["A", "B", "C", "D", "E"];
 
@@ -85,10 +88,7 @@ export function CreateQuestionScreen({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [backendFieldErrors, setBackendFieldErrors] = useState<Record<string, string[]>>({});
   const [submittingStatus, setSubmittingStatus] = useState<CreateQuestionStatus | null>(null);
-  const [createdResult, setCreatedResult] = useState<{
-    readonly question: ProfessorQuestion;
-    readonly requestedStatus: CreateQuestionStatus;
-  } | null>(null);
+  const [createdQuestion, setCreatedQuestion] = useState<ProfessorQuestion | null>(null);
 
   const isProfessor = user.role === "PROFESSOR";
 
@@ -151,7 +151,7 @@ export function CreateQuestionScreen({
 
     setSubmitError(null);
     setBackendFieldErrors({});
-    setCreatedResult(null);
+    setCreatedQuestion(null);
 
     const errors = validateForm();
     setValidationErrors(errors);
@@ -191,10 +191,7 @@ export function CreateQuestionScreen({
         status: targetStatus,
       });
 
-      setCreatedResult({
-        question: created,
-        requestedStatus: targetStatus,
-      });
+      setCreatedQuestion(created);
       resetForm();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error: unknown) {
@@ -248,9 +245,6 @@ export function CreateQuestionScreen({
   }
 
   const isSubmitting = submittingStatus !== null;
-  const createdStatusMeta = createdResult
-    ? EDITORIAL_STATUS_META[createdResult.question.status]
-    : null;
 
   return (
     <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
@@ -331,8 +325,8 @@ export function CreateQuestionScreen({
         </div>
       )}
 
-      {/* Feedback de sucesso */}
-      {createdResult && createdStatusMeta && (
+      {/* Feedback de sucesso — utiliza exclusivamente o estado retornado pelo backend */}
+      {createdQuestion && (
         <section
           role="status"
           aria-live="polite"
@@ -347,26 +341,18 @@ export function CreateQuestionScreen({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-bold text-emerald-950">
-                    {createdResult.requestedStatus === "PENDING"
-                      ? "Questão enviada para revisão com sucesso!"
-                      : "Rascunho salvo com sucesso!"}
+                    Questão cadastrada com sucesso!
                   </h2>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset",
-                      createdStatusMeta.badgeClassName,
-                    )}
-                  >
-                    <span
-                      className={cn("h-1.5 w-1.5 rounded-full", createdStatusMeta.dotClassName)}
-                    />
-                    {createdStatusMeta.label} ({createdResult.question.status})
-                  </span>
+                  <EditorialStatusBadge
+                    status={createdQuestion.status}
+                    rawStatus={createdQuestion.rawStatus}
+                  />
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-emerald-900">
-                  {createdResult.requestedStatus === "PENDING"
-                    ? "Sua questão recebeu o status PENDING e já está na fila de revisão administrativa."
-                    : "Sua questão foi salva com o status DRAFT e pode ser editada quando desejar em Minhas questões."}
+                  {getEditorialStatusDescription(
+                    createdQuestion.status,
+                    createdQuestion.rawStatus,
+                  )}
                 </p>
               </div>
             </div>
@@ -382,7 +368,7 @@ export function CreateQuestionScreen({
               </button>
               <button
                 type="button"
-                onClick={() => setCreatedResult(null)}
+                onClick={() => setCreatedQuestion(null)}
                 className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100/60"
               >
                 Dispensar

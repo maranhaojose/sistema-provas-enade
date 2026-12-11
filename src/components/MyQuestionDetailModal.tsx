@@ -1,30 +1,39 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
   FileEdit,
   Loader2,
   RefreshCw,
+  Send,
   Tag,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import { questionService } from "../services/question.service";
 import {
   DIFFICULTY_LABELS,
-  EDITORIAL_STATUS_META,
   type ProfessorQuestion,
 } from "../types/professorQuestion";
 import { cn } from "../lib/utils";
+import {
+  EditorialStatusBadge,
+  RejectionReasonAlert,
+  getEditorialStatusDescription,
+} from "./EditorialStatusBadge";
 
 interface MyQuestionDetailModalProps {
   readonly question: ProfessorQuestion | null;
   readonly onClose: () => void;
-  readonly onEdit: (question: ProfessorQuestion) => void;
-  readonly onRequestDelete: (question: ProfessorQuestion) => void;
+  readonly onEdit?: (question: ProfessorQuestion) => void;
+  readonly onRequestDelete?: (question: ProfessorQuestion) => void;
+  readonly onSubmitForReview?: (question: ProfessorQuestion) => void;
+  readonly isSubmittingReview?: boolean;
+  readonly onQuestionSynced?: (question: ProfessorQuestion) => void;
+  readonly customFooterActions?: (question: ProfessorQuestion) => ReactNode;
 }
 
 function formatDateTime(isoDate: string): string {
@@ -46,6 +55,10 @@ export function MyQuestionDetailModal({
   onClose,
   onEdit,
   onRequestDelete,
+  onSubmitForReview,
+  isSubmittingReview = false,
+  onQuestionSynced,
+  customFooterActions,
 }: MyQuestionDetailModalProps) {
   const [detailedQuestion, setDetailedQuestion] = useState<ProfessorQuestion | null>(question);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
@@ -69,6 +82,7 @@ export function MyQuestionDetailModal({
       .then((fresh) => {
         if (!isCancelled) {
           setDetailedQuestion(fresh);
+          onQuestionSynced?.(fresh);
         }
       })
       .catch((error: unknown) => {
@@ -108,9 +122,13 @@ export function MyQuestionDetailModal({
     return null;
   }
 
-  const statusMeta = EDITORIAL_STATUS_META[detailedQuestion.status];
-  const canEdit = detailedQuestion.permissions.canEdit;
-  const canDelete = detailedQuestion.permissions.canDelete;
+  const statusDescription = getEditorialStatusDescription(
+    detailedQuestion.status,
+    detailedQuestion.rawStatus,
+  );
+  const canEdit = Boolean(onEdit) && detailedQuestion.permissions.canEdit;
+  const canDelete = Boolean(onRequestDelete) && detailedQuestion.permissions.canDelete;
+  const canSubmit = Boolean(onSubmitForReview) && detailedQuestion.permissions.canSubmit;
 
   return (
     <div
@@ -129,16 +147,10 @@ export function MyQuestionDetailModal({
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset",
-                  statusMeta.badgeClassName,
-                )}
-              >
-                <span className={cn("h-1.5 w-1.5 rounded-full", statusMeta.dotClassName)} />
-                {statusMeta.label}
-                <span className="font-mono text-[10px] opacity-75">({detailedQuestion.status})</span>
-              </span>
+              <EditorialStatusBadge
+                status={detailedQuestion.status}
+                rawStatus={detailedQuestion.rawStatus}
+              />
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">
                 <Tag className="h-3 w-3" aria-hidden="true" />
                 {detailedQuestion.area}
@@ -157,6 +169,12 @@ export function MyQuestionDetailModal({
             </h2>
 
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-500">
+              {detailedQuestion.authorName && (
+                <span className="inline-flex items-center gap-1">
+                  <User className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  Autor: {detailedQuestion.authorName}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 Criada em {formatDateTime(detailedQuestion.createdAt)}
@@ -210,23 +228,10 @@ export function MyQuestionDetailModal({
 
           {/* Motivo da rejeição */}
           {detailedQuestion.status === "REJECTED" && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
-                    Motivo da rejeição
-                  </p>
-                  <p className="mt-1 text-sm leading-relaxed text-rose-900">
-                    {detailedQuestion.rejectionReason ??
-                      "Motivo da rejeição não informado pela revisão editorial."}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <RejectionReasonAlert
+              reason={detailedQuestion.rejectionReason}
+              variant="detailed"
+            />
           )}
 
           {/* Texto-base */}
@@ -331,10 +336,12 @@ export function MyQuestionDetailModal({
 
         {/* Rodapé com ações respeitando permissões */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
-          <p className="text-xs font-medium text-slate-500">{statusMeta.description}</p>
+          <p className="text-xs font-medium text-slate-500">{statusDescription}</p>
 
           <div className="flex flex-wrap items-center gap-2">
-            {canDelete && (
+            {customFooterActions?.(detailedQuestion)}
+
+            {canDelete && onRequestDelete && (
               <button
                 type="button"
                 onClick={() => onRequestDelete(detailedQuestion)}
@@ -345,14 +352,35 @@ export function MyQuestionDetailModal({
               </button>
             )}
 
-            {canEdit && (
+            {canEdit && onEdit && (
               <button
                 type="button"
                 onClick={() => onEdit(detailedQuestion)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 transition hover:bg-brand-100"
               >
                 <FileEdit className="h-3.5 w-3.5" aria-hidden="true" />
                 Editar rascunho
+              </button>
+            )}
+
+            {canSubmit && onSubmitForReview && (
+              <button
+                type="button"
+                disabled={isSubmittingReview}
+                onClick={() => onSubmitForReview(detailedQuestion)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmittingReview ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    Enviando...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    Enviar para revisão
+                  </>
+                )}
               </button>
             )}
 

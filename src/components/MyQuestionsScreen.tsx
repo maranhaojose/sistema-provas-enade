@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
@@ -13,6 +12,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   Tag,
   Trash2,
@@ -29,6 +29,11 @@ import {
   type ProfessorQuestion,
 } from "../types/professorQuestion";
 import { cn } from "../lib/utils";
+import {
+  EditorialStatusBadge,
+  RejectionReasonAlert,
+  getEditorialStatusDescription,
+} from "./EditorialStatusBadge";
 import { MyQuestionDetailModal } from "./MyQuestionDetailModal";
 import { MyQuestionEditModal } from "./MyQuestionEditModal";
 
@@ -80,6 +85,7 @@ export function MyQuestionsScreen({
   const [editingQuestion, setEditingQuestion] = useState<ProfessorQuestion | null>(null);
   const [deletingQuestion, setDeletingQuestion] = useState<ProfessorQuestion | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [submittingReviewId, setSubmittingReviewId] = useState<string | null>(null);
 
   const isProfessor = user.role === "PROFESSOR";
 
@@ -125,7 +131,9 @@ export function MyQuestionsScreen({
     };
 
     for (const item of questions) {
-      counts[item.status] += 1;
+      if (item.status) {
+        counts[item.status] += 1;
+      }
     }
 
     return counts;
@@ -156,10 +164,14 @@ export function MyQuestionsScreen({
     });
   }, [questions, searchQuery, statusFilter]);
 
-  const handleSavedEdit = (updated: ProfessorQuestion) => {
+  const syncQuestionInList = useCallback((updated: ProfessorQuestion) => {
     setQuestions((previous) =>
       previous.map((item) => (item.id === updated.id ? updated : item)),
     );
+  }, []);
+
+  const handleSavedEdit = (updated: ProfessorQuestion) => {
+    syncQuestionInList(updated);
     setEditingQuestion(null);
     if (selectedQuestion?.id === updated.id) {
       setSelectedQuestion(updated);
@@ -168,6 +180,40 @@ export function MyQuestionsScreen({
       tone: "success",
       message: "Alterações do rascunho salvas com sucesso.",
     });
+  };
+
+  const handleSubmitForReview = async (target: ProfessorQuestion) => {
+    if (!target.permissions.canSubmit || submittingReviewId !== null) {
+      return;
+    }
+
+    setSubmittingReviewId(target.id);
+    setActionFeedback(null);
+
+    try {
+      const updated = await questionService.submitForReview(target.id);
+      syncQuestionInList(updated);
+      if (selectedQuestion?.id === updated.id) {
+        setSelectedQuestion(updated);
+      }
+      const nextStatusLabel = updated.status
+        ? `${EDITORIAL_STATUS_META[updated.status].label} (${updated.status})`
+        : updated.rawStatus ?? "atualizado";
+      setActionFeedback({
+        tone: "success",
+        message: `Questão enviada para revisão. Estado atual retornado pelo servidor: ${nextStatusLabel}.`,
+      });
+    } catch (submitError: unknown) {
+      setActionFeedback({
+        tone: "error",
+        message:
+          submitError instanceof Error
+            ? submitError.message
+            : "Não foi possível enviar a questão para revisão.",
+      });
+    } finally {
+      setSubmittingReviewId(null);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -544,8 +590,12 @@ export function MyQuestionsScreen({
         /* Listagem de questões do professor */
         <section aria-label="Lista das minhas questões" className="space-y-3">
           {filteredQuestions.map((question) => {
-            const statusMeta = EDITORIAL_STATUS_META[question.status];
+            const statusDescription = getEditorialStatusDescription(
+              question.status,
+              question.rawStatus,
+            );
             const statementPreview = getStatementPreview(question);
+            const isSubmittingThis = submittingReviewId === question.id;
 
             return (
               <article
@@ -554,19 +604,10 @@ export function MyQuestionsScreen({
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset",
-                        statusMeta.badgeClassName,
-                      )}
-                    >
-                      <span
-                        className={cn("h-1.5 w-1.5 rounded-full", statusMeta.dotClassName)}
-                        aria-hidden="true"
-                      />
-                      {statusMeta.label}
-                      <span className="font-mono text-[10px] opacity-70">({question.status})</span>
-                    </span>
+                    <EditorialStatusBadge
+                      status={question.status}
+                      rawStatus={question.rawStatus}
+                    />
 
                     <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">
                       <Tag className="h-3 w-3" aria-hidden="true" />
@@ -591,19 +632,7 @@ export function MyQuestionsScreen({
 
                 {/* Motivo da rejeição quando REJECTED */}
                 {question.status === "REJECTED" && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200/90 bg-rose-50/75 px-3.5 py-2.5">
-                    <AlertTriangle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 text-xs">
-                      <span className="font-bold text-rose-800">Motivo da rejeição: </span>
-                      <span className="text-rose-900">
-                        {question.rejectionReason ??
-                          "Motivo não informado pela revisão editorial."}
-                      </span>
-                    </div>
-                  </div>
+                  <RejectionReasonAlert reason={question.rejectionReason} className="mt-3" />
                 )}
 
                 {/* Rodapé do card com ações respeitando regras editoriais/permissões */}
@@ -611,7 +640,7 @@ export function MyQuestionsScreen({
                   <p className="text-[11px] font-medium text-slate-400">
                     {question.permissions.canEdit
                       ? "Disponível para edição em rascunho"
-                      : statusMeta.description}
+                      : statusDescription}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -628,10 +657,31 @@ export function MyQuestionsScreen({
                       <button
                         type="button"
                         onClick={() => setEditingQuestion(question)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 transition hover:bg-brand-100"
                       >
                         <FileEdit className="h-3.5 w-3.5" aria-hidden="true" />
                         Editar
+                      </button>
+                    )}
+
+                    {question.permissions.canSubmit && (
+                      <button
+                        type="button"
+                        disabled={isSubmittingThis}
+                        onClick={() => void handleSubmitForReview(question)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isSubmittingThis ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            Enviando...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                            Enviar para revisão
+                          </>
+                        )}
                       </button>
                     )}
 
@@ -664,6 +714,13 @@ export function MyQuestionsScreen({
         onRequestDelete={(target) => {
           setDeletingQuestion(target);
         }}
+        onSubmitForReview={(target) => {
+          void handleSubmitForReview(target);
+        }}
+        isSubmittingReview={
+          selectedQuestion !== null && submittingReviewId === selectedQuestion.id
+        }
+        onQuestionSynced={syncQuestionInList}
       />
 
       {/* Modal de Edição (Rascunho) */}
