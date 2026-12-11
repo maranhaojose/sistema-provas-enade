@@ -2,6 +2,9 @@ import type { AlternativeLetter } from "./question";
 
 export type EditorialStatus = "DRAFT" | "PENDING" | "PUBLISHED" | "REJECTED";
 
+/** Status permitidos ao professor no cadastro (nunca PUBLISHED). */
+export type CreateQuestionStatus = "DRAFT" | "PENDING";
+
 export type EditorialStatusFilter = "ALL" | EditorialStatus;
 
 export type QuestionDifficultyApi = "easy" | "medium" | "hard";
@@ -41,6 +44,7 @@ export interface ProfessorQuestion {
 export interface UpdateProfessorQuestionPayload {
   readonly area: string;
   readonly areaSlug?: string | null;
+  readonly subject?: string | null;
   readonly difficulty: QuestionDifficultyApi;
   readonly contextText: string;
   readonly supportText?: string | null;
@@ -51,6 +55,11 @@ export interface UpdateProfessorQuestionPayload {
     readonly letter: AlternativeLetter;
     readonly text: string;
   }[];
+}
+
+export interface CreateProfessorQuestionPayload extends UpdateProfessorQuestionPayload {
+  /** Apenas rascunho (DRAFT) ou envio para revisão (PENDING); jamais PUBLISHED. */
+  readonly status: CreateQuestionStatus;
 }
 
 export const EDITORIAL_STATUS_ORDER: readonly EditorialStatus[] = [

@@ -1,5 +1,6 @@
 import type { AlternativeLetter } from "../types/question";
 import type {
+  CreateProfessorQuestionPayload,
   EditorialStatus,
   ProfessorQuestion,
   ProfessorQuestionAlternative,
@@ -236,6 +237,36 @@ export const questionService = {
     const raw = extractSingleQuestion(response);
     if (!raw) {
       throw new Error("Resposta inválida ao carregar os detalhes da questão.");
+    }
+    return normalizeProfessorQuestion(raw);
+  },
+
+  async create(payload: CreateProfessorQuestionPayload): Promise<ProfessorQuestion> {
+    // Garantia defensiva: o professor nunca pode definir status PUBLISHED diretamente
+    // nem forjar authorId (que é identificado automaticamente pelo backend).
+    const safeStatus = payload.status === "PENDING" ? "PENDING" : "DRAFT";
+    const body = {
+      area: payload.area,
+      ...(payload.areaSlug ? { areaSlug: payload.areaSlug } : {}),
+      ...(payload.subject ? { subject: payload.subject } : {}),
+      difficulty: payload.difficulty,
+      contextText: payload.contextText,
+      ...(payload.supportText ? { supportText: payload.supportText } : {}),
+      prompt: payload.prompt,
+      correctLetter: payload.correctLetter,
+      explanation: payload.explanation,
+      alternatives: payload.alternatives,
+      status: safeStatus,
+    };
+
+    const response = await apiRequest<unknown>("/questions", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+
+    const raw = extractSingleQuestion(response);
+    if (!raw) {
+      throw new Error("Resposta inválida ao cadastrar a questão.");
     }
     return normalizeProfessorQuestion(raw);
   },
