@@ -56,6 +56,7 @@ interface AppSidebarProps {
   readonly onNavigateHome: () => void;
   readonly onNavigateMyQuestions: () => void;
   readonly onNavigateCreateQuestion: () => void;
+  readonly onNavigateAdminQuestionReview: () => void;
   readonly onStartSimulado: (context?: SimuladoNavigationContext) => void;
   readonly onOpenMetrics: () => void;
   readonly onOpenAdminPanel: (tab: AdminPanelTab) => void;
@@ -73,6 +74,7 @@ export function AppSidebar({
   onNavigateHome,
   onNavigateMyQuestions,
   onNavigateCreateQuestion,
+  onNavigateAdminQuestionReview,
   onStartSimulado,
   onOpenMetrics,
   onOpenAdminPanel,
@@ -538,6 +540,16 @@ export function AppSidebar({
               </p>
             )}
             <div className="space-y-1">
+              {renderRoleAction(
+                expanded,
+                ClipboardCheck,
+                "Revisar questões",
+                onNavigateAdminQuestionReview,
+                {
+                  active: activeView === "admin-question-review",
+                  title: "Revisão editorial de questões",
+                },
+              )}
               {renderRoleAction(expanded, UserCheck, "Aprovar professores", () =>
                 onOpenAdminPanel("professors"),
               )}
