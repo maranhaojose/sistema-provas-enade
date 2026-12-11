@@ -4,6 +4,7 @@ import type {
   EditorialStatus,
   ProfessorQuestion,
   ProfessorQuestionAlternative,
+  ProfessorQuestionFilters,
   ProfessorQuestionPermissions,
   QuestionDifficultyApi,
   UpdateProfessorQuestionPayload,
@@ -37,7 +38,8 @@ export interface RawProfessorQuestion {
   } | null;
   readonly number?: number;
   readonly area?: string;
-  readonly subject?: string;
+  readonly subject?: string | null;
+  readonly topic?: string | null;
   readonly areaSlug?: string | null;
   readonly difficulty?: string;
   readonly contextText?: string;
@@ -163,13 +165,21 @@ export function normalizeProfessorQuestion(raw: RawProfessorQuestion): Professor
     raw.author?.user?.name?.trim() ||
     null;
 
+  const normalizedArea = raw.area?.trim() || raw.subject?.trim() || "Sem disciplina";
+  const rawSubject = raw.topic?.trim() || raw.subject?.trim() || null;
+  const subject =
+    rawSubject && rawSubject.toLowerCase() !== normalizedArea.toLowerCase()
+      ? rawSubject
+      : null;
+
   return {
     id: raw.id,
     authorId: raw.authorId ?? raw.author?.id ?? null,
     authorName,
     number: raw.number,
-    area: raw.area?.trim() || raw.subject?.trim() || "Sem disciplina",
+    area: normalizedArea,
     areaSlug: raw.areaSlug ?? null,
+    subject,
     difficulty: normalizeDifficulty(raw.difficulty),
     contextText: normalizeContextText(raw),
     supportText:
@@ -228,7 +238,63 @@ function extractSingleQuestion(payload: unknown): RawProfessorQuestion | null {
 
 export interface ListMyQuestionsOptions {
   readonly status?: EditorialStatus;
+  readonly area?: string;
+  readonly subject?: string;
+  readonly search?: string;
   readonly expectedAuthorIds?: readonly string[];
+}
+
+/**
+ * Aplica filtros combinados sobre o acervo do professor autenticado,
+ * preservando sempre o isolamento por autor e excluindo questões
+ * removidas logicamente (`deletedAt !== null`).
+ */
+export function filterProfessorQuestions(
+  questions: readonly ProfessorQuestion[],
+  filters: ProfessorQuestionFilters,
+  expectedAuthorIds: readonly string[] = [],
+): ProfessorQuestion[] {
+  const allowedAuthors = new Set(
+    expectedAuthorIds.map((value) => value.trim()).filter((value) => value.length > 0),
+  );
+  const normalizedArea = filters.area.trim().toLowerCase();
+  const normalizedSubject = filters.subject.trim().toLowerCase();
+  const normalizedSearch = filters.searchQuery.trim().toLowerCase();
+
+  return questions.filter((question) => {
+    if (question.deletedAt !== null) {
+      return false;
+    }
+
+    if (allowedAuthors.size > 0 && question.authorId && !allowedAuthors.has(question.authorId)) {
+      return false;
+    }
+
+    if (filters.status !== "ALL" && question.status !== filters.status) {
+      return false;
+    }
+
+    if (normalizedArea && question.area.trim().toLowerCase() !== normalizedArea) {
+      return false;
+    }
+
+    if (
+      normalizedSubject &&
+      (question.subject?.trim().toLowerCase() ?? "") !== normalizedSubject
+    ) {
+      return false;
+    }
+
+    if (!normalizedSearch) {
+      return true;
+    }
+
+    return (
+      question.prompt.toLowerCase().includes(normalizedSearch) ||
+      question.contextText.toLowerCase().includes(normalizedSearch) ||
+      (question.supportText?.toLowerCase().includes(normalizedSearch) ?? false)
+    );
+  });
 }
 
 export const questionService = {
@@ -236,6 +302,15 @@ export const questionService = {
     const params = new URLSearchParams();
     if (options.status) {
       params.set("status", options.status);
+    }
+    if (options.area?.trim()) {
+      params.set("area", options.area.trim());
+    }
+    if (options.subject?.trim()) {
+      params.set("subject", options.subject.trim());
+    }
+    if (options.search?.trim()) {
+      params.set("search", options.search.trim());
     }
 
     const query = params.toString();

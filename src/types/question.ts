@@ -28,6 +28,8 @@ export interface Question {
   readonly id: string;
   /** Estado editorial opcional; estudantes visualizam apenas questões publicadas. */
   readonly editorialStatus?: "DRAFT" | "PENDING" | "PUBLISHED" | "REJECTED";
+  /** Data de remoção lógica; questões removidas nunca são exibidas aos estudantes. */
+  readonly deletedAt?: string | null;
   /** Slug da área/tema correspondente no JSON, ex.: "banco-de-dados". */
   readonly areaSlug?: string;
   /** Macroárea da questão, ex.: "Desenvolvimento". */

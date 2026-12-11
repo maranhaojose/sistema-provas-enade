@@ -28,6 +28,8 @@ export interface ProfessorQuestion {
   readonly number?: number;
   readonly area: string;
   readonly areaSlug?: string | null;
+  /** Assunto/tópico complementar quando informado no cadastro. */
+  readonly subject: string | null;
   readonly difficulty: QuestionDifficultyApi;
   readonly contextText: string;
   readonly supportText: string | null;
@@ -112,6 +114,20 @@ export const EDITORIAL_STATUS_META: Record<
     badgeClassName: "bg-rose-50 text-rose-700 ring-rose-200",
     dotClassName: "bg-rose-500",
   },
+};
+
+export interface ProfessorQuestionFilters {
+  readonly status: EditorialStatusFilter;
+  readonly area: string;
+  readonly subject: string;
+  readonly searchQuery: string;
+}
+
+export const EMPTY_PROFESSOR_QUESTION_FILTERS: ProfessorQuestionFilters = {
+  status: "ALL",
+  area: "",
+  subject: "",
+  searchQuery: "",
 };
 
 export const DIFFICULTY_LABELS: Record<QuestionDifficultyApi, string> = {

@@ -51,11 +51,15 @@ export const student: StudentProfile = {
 };
 
 /**
- * Garante que estudantes jamais visualizem questões em rascunho, aguardando revisão
- * ou rejeitadas. Questões do banco estático oficial (sem status editorial explícito)
- * ou marcadas como `PUBLISHED` pelo backend permanecem visíveis.
+ * Garante que estudantes jamais visualizem questões removidas logicamente ou em
+ * rascunho, aguardando revisão ou rejeitadas. Questões do banco estático oficial
+ * (sem status editorial explícito) ou marcadas como `PUBLISHED` pelo backend
+ * permanecem visíveis desde que não tenham `deletedAt`.
  */
 export function isQuestionPublishedForStudents(question: Question): boolean {
+  if (question.deletedAt) {
+    return false;
+  }
   return !question.editorialStatus || question.editorialStatus === "PUBLISHED";
 }
 
