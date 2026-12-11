@@ -16,6 +16,7 @@ import { Header, type AppView } from "./components/Header";
 import { AppSidebar } from "./components/AppSidebar";
 import { Dashboard } from "./components/Dashboard";
 import { MetricsModal } from "./components/MetricsModal";
+import { MyQuestionsScreen } from "./components/MyQuestionsScreen";
 import { QuestionSidebar } from "./components/QuestionSidebar";
 import { QuestionCard } from "./components/QuestionCard";
 import { ResultsModal } from "./components/ResultsModal";
@@ -63,6 +64,10 @@ function readInitialRouteFromUrl(): {
   const yearParam = params.get("ano");
   const parsedYear = yearParam ? Number(yearParam) : undefined;
   const viewParam = params.get("view");
+
+  if (viewParam === "minhas-questoes") {
+    return { view: "my-questions", context: null };
+  }
 
   if (areaSlug || searchQuery || parsedYear || viewParam === "simulado") {
     const matchedArea = studyAreas.find((item) => item.slug === areaSlug);
@@ -218,6 +223,17 @@ function AppContent() {
     setRouteState((previous) => ({ ...previous, view: "dashboard" }));
   }, []);
 
+  const handleNavigateMyQuestions = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        { view: "my-questions" },
+        "",
+        `${window.location.pathname}?view=minhas-questoes`,
+      );
+    }
+    setRouteState({ view: "my-questions", context: null });
+  }, []);
+
   const handleRestart = () => {
     restart();
     setIsResultsOpen(false);
@@ -297,6 +313,7 @@ function AppContent() {
         onToggleExpand={() => setIsSidebarExpanded((value) => !value)}
         onCloseMobile={() => setIsMobileNavOpen(false)}
         onNavigateHome={handleNavigateHome}
+        onNavigateMyQuestions={handleNavigateMyQuestions}
         onStartSimulado={handleNavigateToSimulado}
         onOpenMetrics={() => setIsMetricsOpen(true)}
         onOpenAdminPanel={(tab) => setAdminPanelTab(tab)}
@@ -320,6 +337,8 @@ function AppContent() {
 
         {activeView === "dashboard" ? (
           <Dashboard user={user} answers={answers} onStartSimulado={handleNavigateToSimulado} />
+        ) : activeView === "my-questions" ? (
+          <MyQuestionsScreen user={user} onNavigateHome={handleNavigateHome} />
         ) : (
           <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
             {/* Linha de contexto, filtro rápido por ano e retorno */}

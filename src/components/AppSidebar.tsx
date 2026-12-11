@@ -53,6 +53,7 @@ interface AppSidebarProps {
   readonly onToggleExpand: () => void;
   readonly onCloseMobile: () => void;
   readonly onNavigateHome: () => void;
+  readonly onNavigateMyQuestions: () => void;
   readonly onStartSimulado: (context?: SimuladoNavigationContext) => void;
   readonly onOpenMetrics: () => void;
   readonly onOpenAdminPanel: (tab: AdminPanelTab) => void;
@@ -68,6 +69,7 @@ export function AppSidebar({
   onToggleExpand,
   onCloseMobile,
   onNavigateHome,
+  onNavigateMyQuestions,
   onStartSimulado,
   onOpenMetrics,
   onOpenAdminPanel,
@@ -113,19 +115,22 @@ export function AppSidebar({
     Icon: LucideIcon,
     label: string,
     onClick: () => void,
-    options: { disabled?: boolean; title?: string } = {},
+    options: { disabled?: boolean; title?: string; active?: boolean } = {},
   ) => (
     <button
       type="button"
       onClick={() => handleAction(onClick)}
       disabled={options.disabled}
       title={options.title ?? label}
+      aria-current={options.active ? "page" : undefined}
       className={cn(
         "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold transition-all",
         !expanded && "justify-center px-0",
         options.disabled
           ? "cursor-not-allowed text-slate-400"
-          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+          : options.active
+            ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100"
+            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
       )}
     >
       <Icon className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
@@ -498,10 +503,12 @@ export function AppSidebar({
               </p>
             )}
             <div className="space-y-1">
-              {renderRoleAction(expanded, FileText, "Minhas questões", () => undefined, {
-                disabled: true,
-                title: "Em breve: acervo de questões do docente",
-              })}
+              <RoleGuard allowedRoles={["PROFESSOR"]}>
+                {renderRoleAction(expanded, FileText, "Minhas questões", onNavigateMyQuestions, {
+                  active: activeView === "my-questions",
+                  title: "Minhas questões",
+                })}
+              </RoleGuard>
               <RoleGuard allowedRoles={["PROFESSOR", "ADMIN"]} requireVerifiedProfessor>
                 {renderRoleAction(expanded, ShieldCheck, "Publicar questão", () => undefined, {
                   disabled: true,

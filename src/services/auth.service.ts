@@ -167,13 +167,15 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   let response: Response;
   try {
+    const headers: Record<string, string> = {
+      ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init.headers as Record<string, string> | undefined),
+    };
+
     response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...init.headers,
-      },
+      headers,
     });
   } catch {
     throw new AuthError(
@@ -185,9 +187,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message =
-      payload && typeof payload === "object" && "message" in payload
+      payload && typeof payload === "object" && "message" in payload && payload.message
         ? String((payload as { message: unknown }).message)
-        : getFallbackHttpErrorMessage(response.status);
+        : payload && typeof payload === "object" && "error" in payload && payload.error
+          ? String((payload as { error: unknown }).error)
+          : getFallbackHttpErrorMessage(response.status);
     throw new AuthError(message, response.status, extractFieldErrors(payload));
   }
 
