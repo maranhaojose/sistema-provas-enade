@@ -11,6 +11,7 @@ import {
   Database,
   FilePlus2,
   FileText,
+  FolderKanban,
   GitFork,
   GraduationCap,
   Home,
@@ -57,6 +58,7 @@ interface AppSidebarProps {
   readonly onNavigateMyQuestions: () => void;
   readonly onNavigateCreateQuestion: () => void;
   readonly onNavigateAdminQuestionReview: () => void;
+  readonly onNavigateAdminExams: () => void;
   readonly onStartSimulado: (context?: SimuladoNavigationContext) => void;
   readonly onOpenMetrics: () => void;
   readonly onOpenAdminPanel: (tab: AdminPanelTab) => void;
@@ -75,6 +77,7 @@ export function AppSidebar({
   onNavigateMyQuestions,
   onNavigateCreateQuestion,
   onNavigateAdminQuestionReview,
+  onNavigateAdminExams,
   onStartSimulado,
   onOpenMetrics,
   onOpenAdminPanel,
@@ -540,6 +543,16 @@ export function AppSidebar({
               </p>
             )}
             <div className="space-y-1">
+              {renderRoleAction(
+                expanded,
+                FolderKanban,
+                "Gerenciar provas",
+                onNavigateAdminExams,
+                {
+                  active: activeView === "admin-exams",
+                  title: "Importar, revisar e publicar provas",
+                },
+              )}
               {renderRoleAction(
                 expanded,
                 ClipboardCheck,

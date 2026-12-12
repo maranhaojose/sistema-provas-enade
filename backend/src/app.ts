@@ -1,6 +1,7 @@
 import fastify, { FastifyError, FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import fastifyJwt from "@fastify/jwt";
+import fastifyMultipart from "@fastify/multipart";
 import { appRoutes } from "./routes/index.js";
 import { healthCheckHandler } from "./controllers/health.controller.js";
 
@@ -11,9 +12,42 @@ export function buildApp(): FastifyInstance {
     },
   });
 
+  const configuredOrigins = (process.env.CORS_ORIGIN ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const allowedOrigins = new Set<string>([
+    "https://sistema-provas-enade.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    ...configuredOrigins,
+  ]);
+
   // Enable Cross-Origin Resource Sharing for frontend integration
   app.register(cors, {
-    origin: true,
+    origin(origin, callback) {
+      if (
+        !origin ||
+        allowedOrigins.has(origin) ||
+        origin.endsWith(".vercel.app")
+      ) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Origin not allowed by CORS"), false);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
+  });
+
+  // Enable multipart/form-data for PDF exam uploads (up to 25 MB)
+  app.register(fastifyMultipart, {
+    limits: {
+      fileSize: 25 * 1024 * 1024,
+      files: 1,
+    },
   });
 
   // JWT authentication used by the protected API routes

@@ -12,6 +12,7 @@ import {
   type AdminPanelTab,
 } from "./components/AdminManagementModal";
 import { AdminQuestionReviewScreen } from "./components/AdminQuestionReviewScreen";
+import { AdminExamsScreen } from "./components/admin/exams/AdminExamsScreen";
 import { AuthModal } from "./components/AuthModal";
 import { CreateQuestionScreen } from "./components/CreateQuestionScreen";
 import { Header, type AppView } from "./components/Header";
@@ -77,6 +78,10 @@ function readInitialRouteFromUrl(): {
 
   if (viewParam === "revisao-questoes") {
     return { view: "admin-question-review", context: null };
+  }
+
+  if (viewParam === "gerenciar-provas") {
+    return { view: "admin-exams", context: null };
   }
 
   if (areaSlug || searchQuery || parsedYear || viewParam === "simulado") {
@@ -266,6 +271,17 @@ function AppContent() {
     setRouteState({ view: "admin-question-review", context: null });
   }, []);
 
+  const handleNavigateAdminExams = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        { view: "admin-exams" },
+        "",
+        `${window.location.pathname}?view=gerenciar-provas`,
+      );
+    }
+    setRouteState({ view: "admin-exams", context: null });
+  }, []);
+
   const handleRestart = () => {
     restart();
     setIsResultsOpen(false);
@@ -348,6 +364,7 @@ function AppContent() {
         onNavigateMyQuestions={handleNavigateMyQuestions}
         onNavigateCreateQuestion={handleNavigateCreateQuestion}
         onNavigateAdminQuestionReview={handleNavigateAdminQuestionReview}
+        onNavigateAdminExams={handleNavigateAdminExams}
         onStartSimulado={handleNavigateToSimulado}
         onOpenMetrics={() => setIsMetricsOpen(true)}
         onOpenAdminPanel={(tab) => setAdminPanelTab(tab)}
@@ -385,6 +402,8 @@ function AppContent() {
           />
         ) : activeView === "admin-question-review" ? (
           <AdminQuestionReviewScreen user={user} onNavigateHome={handleNavigateHome} />
+        ) : activeView === "admin-exams" ? (
+          <AdminExamsScreen user={user} onNavigateHome={handleNavigateHome} />
         ) : (
           <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
             {/* Linha de contexto, filtro rápido por ano e retorno */}

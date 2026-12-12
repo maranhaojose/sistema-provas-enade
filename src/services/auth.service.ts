@@ -1,15 +1,28 @@
 import type { AppUser } from "../types/user";
 
 const TOKEN_STORAGE_KEY = "simula_enade_token";
-const DEFAULT_API_BASE_URL = "http://localhost:3333/api";
+const LOCAL_API_BASE_URL = "http://localhost:3333/api";
+const PRODUCTION_API_BASE_URL = "https://simuenadeapi.vercel.app/api";
 
 function resolveApiBaseUrl(): string {
   const envUrl =
     typeof import.meta !== "undefined" && import.meta.env
       ? (import.meta.env.VITE_API_URL as string | undefined)
       : undefined;
-  const rawUrl = envUrl?.trim() || DEFAULT_API_BASE_URL;
-  return rawUrl.replace(/\/+$/, "");
+
+  if (envUrl?.trim()) {
+    return envUrl.trim().replace(/\/+$/, "");
+  }
+
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return LOCAL_API_BASE_URL;
+    }
+    return PRODUCTION_API_BASE_URL;
+  }
+
+  return LOCAL_API_BASE_URL;
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
@@ -167,8 +180,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   let response: Response;
   try {
+    const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
     const headers: Record<string, string> = {
-      ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(init.body !== undefined && !isFormData
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers as Record<string, string> | undefined),
     };

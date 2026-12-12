@@ -18,7 +18,8 @@ export type AppView =
   | "simulado"
   | "my-questions"
   | "create-question"
-  | "admin-question-review";
+  | "admin-question-review"
+  | "admin-exams";
 
 function getRoleCaption(user: AppUser): string {
   switch (user.role) {
@@ -90,6 +91,7 @@ export function Header({
   const isMyQuestions = activeView === "my-questions";
   const isCreateQuestion = activeView === "create-question";
   const isAdminQuestionReview = activeView === "admin-question-review";
+  const isAdminExams = activeView === "admin-exams";
   const isSimulado = activeView === "simulado";
   const roleBadge = getRoleBadge(user);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -147,7 +149,9 @@ export function Header({
                       ? "Publicar questão"
                       : isAdminQuestionReview
                         ? "Revisão editorial"
-                        : (activeAreaTitle ?? exam.title)}
+                        : isAdminExams
+                          ? "Gerenciamento de provas"
+                          : (activeAreaTitle ?? exam.title)}
               </p>
               <span className="hidden rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-700 ring-1 ring-inset ring-brand-100 sm:inline">
                 {exam.course}
@@ -170,7 +174,9 @@ export function Header({
                     ? "Cadastre novas questões como rascunho ou envie para revisão"
                     : isAdminQuestionReview
                       ? "Acompanhe os estados editoriais, aprove ou rejeite questões submetidas"
-                      : `${stats.answered} de ${stats.total} respondidas (${stats.progressPercent}%)`}
+                      : isAdminExams
+                        ? "Importe PDFs, revise questões, defina gabaritos e publique simulados"
+                        : `${stats.answered} de ${stats.total} respondidas (${stats.progressPercent}%)`}
             </p>
           </div>
         </div>

@@ -30,7 +30,11 @@ export async function listQuestionsHandler(
 
   // Questões removidas logicamente não devem aparecer no catálogo, mas seus
   // registros (e as respostas associadas) permanecem para histórico.
-  const whereClause: Prisma.QuestionWhereInput = { deletedAt: null };
+  // Provas em rascunho/revisão também não são expostas até a publicação.
+  const whereClause: Prisma.QuestionWhereInput = {
+    deletedAt: null,
+    OR: [{ examId: null }, { exam: { status: "PUBLISHED", deletedAt: null } }],
+  };
   if (area) whereClause.area = area;
   if (difficulty) whereClause.difficulty = difficulty;
 
@@ -109,6 +113,8 @@ export async function seedInitialQuestionsHandler(
       year: 2023,
       course: "Ciência da Computação / Engenharia de Software",
       description: "Banco de questões selecionadas dos exames ENADE.",
+      status: "PUBLISHED",
+      publishedAt: new Date(),
     },
   });
 

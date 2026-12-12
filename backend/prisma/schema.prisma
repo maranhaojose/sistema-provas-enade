@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -20,6 +21,14 @@ enum UserRole {
 enum AdminAccessLevel {
   COORDINATOR // Coordenação de curso / NDE (gestão acadêmica e provas)
   SUPER_ADMIN // Administração técnica total (usuários, logs e sistema)
+}
+
+enum ExamStatus {
+  DRAFT
+  IN_REVIEW
+  VALIDATED
+  PUBLISHED
+  ARCHIVED
 }
 
 // ==========================================
@@ -113,17 +122,21 @@ model AdminProfile {
 // Catálogo usa remoção lógica: respostas de tentativas são histórico e não podem
 // ser apagadas por exclusão de prova/questão. FKs de histórico usam Restrict.
 model Exam {
-  id          String     @id @default(uuid())
-  title       String
-  year        Int
-  course      String
-  description String?
-  deletedAt   DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  questions   Question[]
+  id             String     @id @default(uuid())
+  title          String
+  year           Int
+  course         String
+  description    String?
+  status         ExamStatus @default(DRAFT)
+  sourceFileName String?
+  publishedAt    DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  questions      Question[]
 
   @@index([deletedAt])
+  @@index([status])
   @@map("exams")
 }
 
@@ -138,8 +151,8 @@ model Question {
   contextText   String
   supportText   String?
   prompt        String
-  correctLetter String
-  explanation   String
+  correctLetter String?
+  explanation   String   @default("")
   deletedAt     DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
