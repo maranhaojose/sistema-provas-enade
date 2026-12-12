@@ -89,3 +89,11 @@ export const updateExamStatusSchema = z.object({
   status: examStatusSchema,
   notes: z.string().trim().max(300).optional(),
 });
+
+export const createExamSchema = uploadExamMetadataSchema.extend({
+  questions: z.array(updateExamQuestionSchema).optional().default([]),
+});
+
+export const importAnswerKeyTextSchema = z.object({
+  text: z.string().trim().min(2, "Informe o texto do gabarito para importação."),
+});

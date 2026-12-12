@@ -19,6 +19,22 @@ export const updateUserStatusSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const verifyProfessorBodySchema = z
+  .object({
+    isVerified: z.boolean().default(true),
+  })
+  .optional()
+  .default({ isVerified: true });
+
+export const listAuditLogsQuerySchema = z.object({
+  entityType: z.string().trim().optional(),
+  entityId: z.string().trim().optional(),
+  actorId: z.string().uuid().optional(),
+  action: z.string().trim().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export type CreateAdminUserInput = z.infer<typeof createAdminUserSchema>;
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;

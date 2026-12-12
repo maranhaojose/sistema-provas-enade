@@ -31,41 +31,82 @@ export interface PdfExtractionResult {
 }
 
 const LETTERS: readonly ("A" | "B" | "C" | "D" | "E")[] = ["A", "B", "C", "D", "E"];
-const QUESTION_HEADER_RE = /(?:^|\n)\s*(?:QUEST[ÃA]O)\s+0*(\d{1,3})\b/gi;
+const QUESTION_HEADER_RE = /(?:^|\n)\s*(?:QUEST[ÃA]O)\s+0*(\d{1,3})\b[^\n]*/gi;
 const ALTERNATIVE_LINE_RE = /(?:^|\n)\s*(?:\(([A-E])\)|([A-E])[).\-])\s+(.+)/g;
+const SECTION_FORMAO_GERAL_RE = /\bFORMA[ÇC][ÃA]O\s+GERAL\b/i;
+const SECTION_ESPECIFICO_RE = /\bCOMPONENTE\s+ESPEC[ÍI]FICO\b/i;
+const SUPPORT_TEXT_RE =
+  /(?:^|\n)\s*((?:TEXTO\s+(?:I|II|III|IV|DE\s+APOIO)|Fonte:|Dispon[íi]vel\s+em:)[\s\S]*?)(?=\n\s*\n|$)/i;
+const ANSWER_KEY_LINE_RE =
+  /(?:QUEST[ÃA]O\s+)?0*(\d{1,3})\s*(?:[:.\-)\s]+)\s*([A-E])\b/gi;
+
+export type ExtractedAnswerKeyMap = ReadonlyMap<number, "A" | "B" | "C" | "D" | "E">;
+
+/**
+ * Extrai pares (número da questão -> letra do gabarito) a partir de texto livre ou seção GABARITO.
+ */
+export function extractAnswerKeyFromText(text: string): Map<number, "A" | "B" | "C" | "D" | "E"> {
+  const result = new Map<number, "A" | "B" | "C" | "D" | "E">();
+  const gabaritoIndex = text.search(/\bGABARITO(?:\s+OFICIAL)?\b/i);
+  const target = gabaritoIndex >= 0 ? text.slice(gabaritoIndex) : text;
+
+  for (const match of target.matchAll(ANSWER_KEY_LINE_RE)) {
+    const qNumber = Number(match[1]);
+    const letter = match[2].toUpperCase() as "A" | "B" | "C" | "D" | "E";
+    if (qNumber >= 1 && qNumber <= 300 && LETTERS.includes(letter) && !result.has(qNumber)) {
+      result.set(qNumber, letter);
+    }
+  }
+
+  return result;
+}
 
 function splitStatementAndPrompt(rawBody: string): {
   readonly contextText: string;
+  readonly supportText: string | null;
   readonly prompt: string;
 } {
   const cleaned = rawBody.replace(/\n{3,}/g, "\n\n").trim();
   if (!cleaned) {
-    return { contextText: "", prompt: "" };
+    return { contextText: "", supportText: null, prompt: "" };
   }
 
-  const paragraphs = cleaned
+  let supportText: string | null = null;
+  let bodyWithoutSupport = cleaned;
+  const supportMatch = cleaned.match(SUPPORT_TEXT_RE);
+  if (supportMatch && supportMatch[1]) {
+    supportText = supportMatch[1].trim();
+    const candidate = cleaned.replace(supportMatch[1], "").replace(/\n{3,}/g, "\n\n").trim();
+    if (candidate.length > 0) {
+      bodyWithoutSupport = candidate;
+    }
+  }
+
+  const paragraphs = bodyWithoutSupport
     .split("\n\n")
     .map((part) => part.trim())
     .filter(Boolean);
   if (paragraphs.length >= 2) {
     return {
       contextText: paragraphs.slice(0, -1).join("\n\n"),
+      supportText,
       prompt: paragraphs[paragraphs.length - 1],
     };
   }
 
-  const lines = cleaned
+  const lines = bodyWithoutSupport
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
   if (lines.length >= 2) {
     return {
       contextText: lines.slice(0, -1).join(" "),
+      supportText,
       prompt: lines[lines.length - 1],
     };
   }
 
-  return { contextText: cleaned, prompt: cleaned };
+  return { contextText: bodyWithoutSupport, supportText, prompt: bodyWithoutSupport };
 }
 
 function parseAlternatives(block: string): {
@@ -115,32 +156,56 @@ export function extractQuestionsFromText(
 ): ExtractedQuestion[] {
   const headers = Array.from(fullText.matchAll(QUESTION_HEADER_RE));
   const questions: ExtractedQuestion[] = [];
+  const gabaritoIndex = fullText.search(/\bGABARITO(?:\s+OFICIAL)?\b/i);
+  const inlineAnswerKey = gabaritoIndex >= 0 ? extractAnswerKeyFromText(fullText) : null;
 
   for (let i = 0; i < headers.length; i += 1) {
     const header = headers[i];
+    const headerIndex = header.index ?? 0;
     const number = Number(header[1]);
-    const bodyStart = (header.index ?? 0) + header[0].length;
-    const bodyEnd =
+    const bodyStart = headerIndex + header[0].length;
+    const rawBodyEnd =
       i + 1 < headers.length ? (headers[i + 1].index ?? fullText.length) : fullText.length;
+    const bodyEnd =
+      gabaritoIndex >= 0 && gabaritoIndex > bodyStart && gabaritoIndex < rawBodyEnd
+        ? gabaritoIndex
+        : rawBodyEnd;
     const block = fullText.slice(bodyStart, bodyEnd).trim();
 
+    // Detecta se a questão pertence à seção Formação Geral ou Componente Específico
+    const precedingText = fullText.slice(0, headerIndex);
+    const lastGeral = precedingText.search(new RegExp(SECTION_FORMAO_GERAL_RE.source, "gi"));
+    const lastEspecifico = precedingText.search(new RegExp(SECTION_ESPECIFICO_RE.source, "gi"));
+    const area =
+      lastGeral > lastEspecifico && lastGeral >= 0 ? "Formação Geral" : defaultArea;
+
     const { statementRaw, alternatives } = parseAlternatives(block);
-    const { contextText, prompt } = splitStatementAndPrompt(statementRaw);
+    const { contextText, supportText, prompt } = splitStatementAndPrompt(statementRaw);
 
     questions.push({
       number,
-      area: defaultArea,
+      area,
       difficulty: "medium",
       contextText: contextText || `Questão ${number} importada do PDF.`,
-      supportText: null,
+      supportText,
       prompt: prompt || `Leia a questão ${number} e selecione a alternativa correta.`,
-      correctLetter: null,
+      correctLetter: inlineAnswerKey?.get(number) ?? null,
       explanation: "",
       alternatives,
     });
   }
 
   return questions;
+}
+
+export async function extractAnswerKeyFromPdfBuffer(
+  pdfBuffer: Buffer,
+): Promise<Map<number, "A" | "B" | "C" | "D" | "E">> {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(pdfBuffer));
+  const { text } = await extractText(pdf, { mergePages: true });
+  const normalizedText = Array.isArray(text) ? text.join("\n") : String(text ?? "");
+  return extractAnswerKeyFromText(normalizedText);
 }
 
 async function extractWithNodeFallback(

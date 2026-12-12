@@ -31,6 +31,30 @@ enum ExamStatus {
   ARCHIVED
 }
 
+enum QuestionStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum ReportReason {
+  WRONG_ANSWER_KEY
+  AMBIGUOUS_PROMPT
+  TYPO_OR_FORMATTING
+  OUTDATED_CONTENT
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
 // ==========================================
 // ENTIDADE BASE DE USUÁRIOS
 // ==========================================
@@ -49,6 +73,8 @@ model User {
   studentProfile   StudentProfile?
   professorProfile ProfessorProfile?
   adminProfile     AdminProfile?
+  questionReports  QuestionReport[]  @relation("ReportReporter")
+  auditLogs        AuditLog[]
 
   @@index([role])
   @@map("users")
@@ -110,7 +136,9 @@ model AdminProfile {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user               User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  moderatedQuestions Question[]       @relation("QuestionModerator")
+  resolvedReports    QuestionReport[] @relation("ReportResolver")
 
   @@map("admin_profiles")
 }
@@ -141,28 +169,37 @@ model Exam {
 }
 
 model Question {
-  id            String   @id @default(uuid())
-  examId        String?
-  authorId      String? // Vínculo com o professor autor/revisor da questão
-  number        Int
-  area          String
-  areaSlug      String?
-  difficulty    String   @default("medium")
-  contextText   String
-  supportText   String?
-  prompt        String
-  correctLetter String?
-  explanation   String   @default("")
-  deletedAt     DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String         @id @default(uuid())
+  examId          String?
+  authorId        String? // Vínculo com o professor autor/revisor da questão
+  number          Int
+  area            String
+  areaSlug        String?
+  difficulty      String         @default("medium")
+  contextText     String
+  supportText     String?
+  prompt          String
+  correctLetter   String?
+  explanation     String         @default("")
+  status          QuestionStatus @default(APPROVED)
+  moderationNotes String?
+  moderatedById   String?
+  moderatedAt     DateTime?
+  isFlagged       Boolean        @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   exam         Exam?             @relation(fields: [examId], references: [id], onDelete: Restrict)
   author       ProfessorProfile? @relation("QuestionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  moderatedBy  AdminProfile?     @relation("QuestionModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
   alternatives Alternative[]
   answers      StudentAnswer[]
+  reports      QuestionReport[]
 
   @@index([deletedAt])
+  @@index([status])
+  @@index([isFlagged])
   @@map("questions")
 }
 
@@ -205,4 +242,77 @@ model StudentAnswer {
 
   @@unique([attemptId, questionId])
   @@map("student_answers")
+}
+
+// ==========================================
+// MODERAÇÃO DE CONTEÚDO, GESTÃO ACADÊMICA E AUDITORIA
+// ==========================================
+
+model QuestionReport {
+  id              String       @id @default(uuid())
+  questionId      String
+  reporterId      String
+  reason          ReportReason
+  description     String
+  status          ReportStatus @default(OPEN)
+  resolutionNotes String?
+  resolvedById    String?
+  resolvedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  question   Question      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  reporter   User          @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolvedBy AdminProfile? @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([questionId])
+  @@index([status])
+  @@map("question_reports")
+}
+
+model Course {
+  id          String         @id @default(uuid())
+  code        String         @unique
+  name        String         @unique
+  description String?
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  areas       AcademicArea[]
+
+  @@map("courses")
+}
+
+model AcademicArea {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  courseId    String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([courseId])
+  @@map("academic_areas")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  actorRole  UserRole
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }

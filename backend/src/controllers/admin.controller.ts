@@ -1,12 +1,15 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { Prisma, UserRole } from "@prisma/client";
+import { ExamStatus, Prisma, QuestionStatus, ReportStatus, UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma.js";
 import {
   createAdminUserSchema,
+  listAuditLogsQuerySchema,
   listUsersQuerySchema,
   updateUserStatusSchema,
+  verifyProfessorBodySchema,
 } from "../schemas/admin.schema.js";
+import { recordAuditLog } from "../services/audit-log.js";
 import { toPublicUser } from "./auth.controller.js";
 
 const BCRYPT_ROUNDS = 10;
@@ -76,6 +79,15 @@ export async function createAdminUserHandler(
       include: profileIncludes,
     });
 
+    await recordAuditLog({
+      actorId: request.user.sub,
+      actorRole: request.user.role,
+      action: "ADMIN_USER_CREATED",
+      entityType: "User",
+      entityId: user.id,
+      metadata: { email: user.email, accessLevel: data.accessLevel },
+    });
+
     reply.status(201).send({ user: toPublicUser(user) });
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -122,11 +134,38 @@ export async function listUsersHandler(
   reply.send({ users: users.map(toPublicUser) });
 }
 
+export async function getUserByIdHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const { userId } = request.params as { userId: string };
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: profileIncludes,
+  });
+
+  if (!user) {
+    reply.status(404).send({
+      error: "NotFound",
+      message: "Usuário não encontrado.",
+    });
+    return;
+  }
+
+  reply.send({ user: toPublicUser(user) });
+}
+
 export async function verifyProfessorHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
   const { profileId } = request.params as { profileId: string };
+  const parsedBody = verifyProfessorBodySchema.safeParse(request.body);
+  if (!parsedBody.success) {
+    sendValidationError(reply, parsedBody.error);
+    return;
+  }
+
   const profile = await prisma.professorProfile.findUnique({
     where: { id: profileId },
     select: { id: true, userId: true, isVerified: true },
@@ -140,10 +179,20 @@ export async function verifyProfessorHandler(
     return;
   }
 
+  const isVerified = parsedBody.data.isVerified;
   const updated = await prisma.professorProfile.update({
     where: { id: profileId },
-    data: { isVerified: true },
+    data: { isVerified },
     select: { id: true, userId: true, isVerified: true },
+  });
+
+  await recordAuditLog({
+    actorId: request.user.sub,
+    actorRole: request.user.role,
+    action: isVerified ? "PROFESSOR_VERIFIED" : "PROFESSOR_UNVERIFIED",
+    entityType: "ProfessorProfile",
+    entityId: profileId,
+    metadata: { userId: profile.userId, isVerified },
   });
 
   reply.send({ profile: updated });
@@ -187,5 +236,158 @@ export async function updateUserStatusHandler(
     select: { id: true, isActive: true },
   });
 
+  await recordAuditLog({
+    actorId: request.user.sub,
+    actorRole: request.user.role,
+    action: "USER_STATUS_UPDATED",
+    entityType: "User",
+    entityId: userId,
+    metadata: { isActive: parsed.data.isActive },
+  });
+
   reply.send({ user: updated });
+}
+
+export async function getAdminDashboardHandler(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const [
+    totalUsers,
+    activeUsers,
+    studentsCount,
+    professorsCount,
+    adminsCount,
+    pendingProfessors,
+    examsByStatus,
+    questionsByStatus,
+    flaggedQuestionsCount,
+    openReportsCount,
+    inReviewReportsCount,
+    resolvedReportsCount,
+    coursesCount,
+    areasCount,
+    attemptsCount,
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { isActive: true } }),
+    prisma.user.count({ where: { role: UserRole.STUDENT } }),
+    prisma.user.count({ where: { role: UserRole.PROFESSOR } }),
+    prisma.user.count({ where: { role: UserRole.ADMIN } }),
+    prisma.professorProfile.count({ where: { isVerified: false } }),
+    prisma.exam.groupBy({
+      by: ["status"],
+      where: { deletedAt: null },
+      _count: { id: true },
+    }),
+    prisma.question.groupBy({
+      by: ["status"],
+      where: { deletedAt: null },
+      _count: { id: true },
+    }),
+    prisma.question.count({ where: { deletedAt: null, isFlagged: true } }),
+    prisma.questionReport.count({ where: { status: ReportStatus.OPEN } }),
+    prisma.questionReport.count({ where: { status: ReportStatus.IN_REVIEW } }),
+    prisma.questionReport.count({ where: { status: ReportStatus.RESOLVED } }),
+    prisma.course.count({ where: { isActive: true } }),
+    prisma.academicArea.count({ where: { isActive: true } }),
+    prisma.attempt.count(),
+  ]);
+
+  const examCounts: Record<ExamStatus, number> = {
+    DRAFT: 0,
+    IN_REVIEW: 0,
+    VALIDATED: 0,
+    PUBLISHED: 0,
+    ARCHIVED: 0,
+  };
+  for (const row of examsByStatus) {
+    examCounts[row.status] = row._count.id;
+  }
+
+  const questionCounts: Record<QuestionStatus, number> = {
+    DRAFT: 0,
+    PENDING_REVIEW: 0,
+    APPROVED: 0,
+    REJECTED: 0,
+    ARCHIVED: 0,
+  };
+  for (const row of questionsByStatus) {
+    questionCounts[row.status] = row._count.id;
+  }
+
+  reply.send({
+    data: {
+      users: {
+        total: totalUsers,
+        active: activeUsers,
+        students: studentsCount,
+        professors: professorsCount,
+        admins: adminsCount,
+        pendingProfessors,
+      },
+      exams: {
+        total: Object.values(examCounts).reduce((acc, n) => acc + n, 0),
+        byStatus: examCounts,
+      },
+      questions: {
+        total: Object.values(questionCounts).reduce((acc, n) => acc + n, 0),
+        byStatus: questionCounts,
+        flaggedCount: flaggedQuestionsCount,
+      },
+      reports: {
+        openCount: openReportsCount,
+        inReviewCount: inReviewReportsCount,
+        resolvedCount: resolvedReportsCount,
+      },
+      academic: {
+        coursesCount,
+        areasCount,
+        attemptsCount,
+      },
+    },
+  });
+}
+
+export async function listAuditLogsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const parsed = listAuditLogsQuerySchema.safeParse(request.query);
+  if (!parsed.success) {
+    sendValidationError(reply, parsed.error);
+    return;
+  }
+
+  const { entityType, entityId, actorId, action, limit, offset } = parsed.data;
+  const where: Prisma.AuditLogWhereInput = {};
+  if (entityType) where.entityType = entityType;
+  if (entityId) where.entityId = entityId;
+  if (actorId) where.actorId = actorId;
+  if (action) where.action = action;
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      include: {
+        actor: {
+          select: { id: true, name: true, email: true, role: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      skip: offset,
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  reply.send({
+    data: logs,
+    pagination: {
+      total,
+      limit,
+      offset,
+      hasMore: offset + logs.length < total,
+    },
+  });
 }
