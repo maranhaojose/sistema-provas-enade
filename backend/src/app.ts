@@ -18,7 +18,7 @@ export function buildApp(): FastifyInstance {
     .filter(Boolean);
 
   const allowedOrigins = new Set<string>([
-    "https://sistema-provas-enade.vercel.app",
+    "https://sistema-provas-enade-ydfg.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     ...configuredOrigins,

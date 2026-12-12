@@ -1,5 +1,9 @@
 # SimulaENADE — Plataforma de Provas e Simulados do ENADE
 
+> **Acesso em Produção:**
+> - **Plataforma (Frontend):** https://sistema-provas-enade-ydfg.vercel.app
+> - **API (Backend):** https://sistema-provas-enade-api.vercel.app ([Health Check](https://sistema-provas-enade-api.vercel.app/health))
+
 Plataforma completa de simulados e resolução de questões para o **ENADE** (Exame Nacional de Desempenho dos Estudantes). O ecossistema é composto por:
 
 1. **Frontend SPA:** Interface moderna e acessível em **React 18 + Vite + TypeScript + Tailwind CSS**.
@@ -158,7 +162,7 @@ tenha outro domínio.
     evita esgotar conexões em ambiente serverless)
   - `JWT_SECRET` — chave forte, diferente da usada em desenvolvimento
   - `JWT_EXPIRES_IN` — opcional (padrão `7d`)
-  - `CORS_ORIGIN` — ex.: `https://sistema-provas-enade.vercel.app`
+  - `CORS_ORIGIN` — ex.: `https://sistema-provas-enade-ydfg.vercel.app`
 
 > Antes do primeiro deploy (ou sempre que houver uma migration nova), aplique as
 > migrations no banco de produção com
