@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Backend API em Fastify e Prisma para o Sistema de Provas ENADE",
   "main": "dist/server.mjs",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsup src/server.ts src/app.ts --format esm --dts --out-dir dist",
@@ -13,6 +16,7 @@
     "test": "tsx --test tests/*.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
     "prisma:seed:test": "tsx prisma/seed-test-users.ts"
   },

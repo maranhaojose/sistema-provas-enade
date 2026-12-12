@@ -129,6 +129,42 @@ apague esse histórico. A política e os testes estão descritos no runbook acim
 
 ---
 
+## Deploy na Vercel
+
+O repositório é publicado como **dois projetos independentes** na Vercel: o
+frontend na raiz e a API no diretório `backend`.
+
+### Frontend (Root Directory: `.`)
+
+- Framework: **Vite** (já configurado em `vercel.json`)
+- Build Command: `npm run build`
+- Output Directory: `dist`
+- Variável de ambiente obrigatória:
+  - `VITE_API_URL=https://<projeto-backend>.vercel.app/api`
+
+Se `VITE_API_URL` não for definida, o build usa o fallback
+`https://simuenadeapi.vercel.app/api`. Defina a variável caso o projeto da API
+tenha outro domínio.
+
+### Backend (Root Directory: `backend`)
+
+- Node.js: **24.x**
+- Build Command (definido em `backend/vercel.json`):
+  `prisma generate && npm run build`
+- Function: `api/index.mjs` (Fastify), com `dist/**` incluído no bundle
+- Variáveis de ambiente obrigatórias:
+  - `DATABASE_URL` — PostgreSQL acessível pela Vercel
+  - `JWT_SECRET` — chave forte, diferente da usada em desenvolvimento
+  - `JWT_EXPIRES_IN` — opcional (padrão `7d`)
+  - `CORS_ORIGIN` — ex.: `https://sistema-provas-enade.vercel.app`
+
+> Antes do primeiro deploy (ou sempre que houver uma migration nova), aplique as
+> migrations no banco de produção com
+> `DATABASE_URL="<url-de-producao>" npm run prisma:migrate:deploy` a partir de
+> `backend/`. Use uma conexão direta do banco (não o pooler) para esse comando.
+
+---
+
 ### 3. Extrator de PDF (Python)
 
 O módulo utiliza **PyMuPDF** como motor primário de alta performance e **pdfplumber** como motor secundário para análise de tabelas.
