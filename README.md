@@ -150,10 +150,12 @@ tenha outro domínio.
 
 - Node.js: **24.x**
 - Build Command (definido em `backend/vercel.json`):
-  `prisma generate && npm run build`
+  `npx prisma generate && npm run build`
 - Function: `api/index.mjs` (Fastify), com `dist/**` incluído no bundle
 - Variáveis de ambiente obrigatórias:
-  - `DATABASE_URL` — PostgreSQL acessível pela Vercel
+  - `DATABASE_URL` — PostgreSQL acessível pela Vercel. Para Neon/Supabase, use a
+    URL **pooler** e acrescente `?pgbouncer=true&connect_timeout=15` (o pooler
+    evita esgotar conexões em ambiente serverless)
   - `JWT_SECRET` — chave forte, diferente da usada em desenvolvimento
   - `JWT_EXPIRES_IN` — opcional (padrão `7d`)
   - `CORS_ORIGIN` — ex.: `https://sistema-provas-enade.vercel.app`
