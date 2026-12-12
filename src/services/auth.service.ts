@@ -4,25 +4,36 @@ const TOKEN_STORAGE_KEY = "simula_enade_token";
 const LOCAL_API_BASE_URL = "http://localhost:3333/api";
 const PRODUCTION_API_BASE_URL = "https://simuenadeapi.vercel.app/api";
 
+function isLocalHostname(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+}
+
+function pointsToLocalhost(url: string): boolean {
+  try {
+    return isLocalHostname(new URL(url).hostname);
+  } catch {
+    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
+  }
+}
+
 function resolveApiBaseUrl(): string {
   const envUrl =
     typeof import.meta !== "undefined" && import.meta.env
       ? (import.meta.env.VITE_API_URL as string | undefined)
       : undefined;
-
-  if (envUrl?.trim()) {
-    return envUrl.trim().replace(/\/+$/, "");
-  }
+  const trimmedEnvUrl = envUrl?.trim().replace(/\/+$/, "");
 
   if (typeof window !== "undefined") {
-    const hostname = window.location.hostname;
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return LOCAL_API_BASE_URL;
+    const isRunningLocally = isLocalHostname(window.location.hostname);
+
+    if (trimmedEnvUrl && (isRunningLocally || !pointsToLocalhost(trimmedEnvUrl))) {
+      return trimmedEnvUrl;
     }
-    return PRODUCTION_API_BASE_URL;
+
+    return isRunningLocally ? LOCAL_API_BASE_URL : PRODUCTION_API_BASE_URL;
   }
 
-  return LOCAL_API_BASE_URL;
+  return trimmedEnvUrl || LOCAL_API_BASE_URL;
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
