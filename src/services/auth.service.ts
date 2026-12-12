@@ -2,7 +2,7 @@ import type { AppUser } from "../types/user";
 
 const TOKEN_STORAGE_KEY = "simula_enade_token";
 const LOCAL_API_BASE_URL = "http://localhost:3333/api";
-const PRODUCTION_API_BASE_URL = "https://simuenadeapi.vercel.app/api";
+const PRODUCTION_API_BASE_URL = "https://sistema-provas-enade-api.vercel.app/api";
 
 function isLocalHostname(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";

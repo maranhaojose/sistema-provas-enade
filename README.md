@@ -143,7 +143,7 @@ frontend na raiz e a API no diretório `backend`.
   - `VITE_API_URL=https://<projeto-backend>.vercel.app/api`
 
 Se `VITE_API_URL` não for definida, o build usa o fallback
-`https://simuenadeapi.vercel.app/api`. Defina a variável caso o projeto da API
+`https://sistema-provas-enade-api.vercel.app/api`. Defina a variável caso o projeto da API
 tenha outro domínio.
 
 ### Backend (Root Directory: `backend`)
