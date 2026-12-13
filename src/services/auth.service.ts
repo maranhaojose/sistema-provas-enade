@@ -2,7 +2,7 @@ import type { AppUser } from "../types/user";
 
 const TOKEN_STORAGE_KEY = "simula_enade_token";
 const LOCAL_API_BASE_URL = "http://localhost:3333/api";
-const PRODUCTION_API_BASE_URL = "https://sistema-provas-enade-api.vercel.app/api";
+const PRODUCTION_API_BASE_URL = "/api";
 
 function isLocalHostname(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
@@ -181,6 +181,7 @@ function extractFieldErrors(payload: unknown): Record<string, string[]> | undefi
 function getFallbackHttpErrorMessage(status: number): string {
   if (status === 401) return "Sessão expirada ou credenciais inválidas.";
   if (status === 403) return "Você não tem permissão para realizar esta ação.";
+  if (status === 404) return "Endpoint da API não encontrado (404). Verifique a configuração de deploy da API.";
   if (status >= 500) return "Erro interno no servidor. Tente novamente em instantes.";
   return "Não foi possível completar a solicitação.";
 }

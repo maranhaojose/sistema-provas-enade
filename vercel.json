@@ -1,7 +1,23 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npm install --include=dev",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "installCommand": "npm install --include=dev && npm --prefix backend install --include=dev",
+  "buildCommand": "npm --prefix backend run prisma:generate && npm --prefix backend run build && npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "backend/{dist/**,node_modules/.prisma/client/**}",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__vercel_path=/api/$1"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/index?__vercel_path=/health"
+    }
+  ]
 }

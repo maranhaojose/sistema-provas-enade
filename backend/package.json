@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "postinstall": "prisma generate",
     "build": "tsup src/server.ts src/app.ts --format esm --dts --out-dir dist",
     "vercel-build": "prisma generate && npm run build",
     "start": "node dist/server.mjs",

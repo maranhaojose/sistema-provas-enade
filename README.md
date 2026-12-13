@@ -135,39 +135,30 @@ apague esse histórico. A política e os testes estão descritos no runbook acim
 
 ## Deploy na Vercel
 
-O repositório é publicado como **dois projetos independentes** na Vercel: o
-frontend na raiz e a API no diretório `backend`.
+O repositório pode ser publicado em **um único projeto na Vercel** (Frontend + API no mesmo domínio, usando PostgreSQL na Neon).
 
-### Frontend (Root Directory: `.`)
+### Projeto Único (Root Directory: `.`) — Recomendado
 
-- Framework: **Vite** (já configurado em `vercel.json`)
-- Build Command: `npm run build`
-- Output Directory: `dist`
-- Variável de ambiente obrigatória:
-  - `VITE_API_URL=https://<projeto-backend>.vercel.app/api`
-
-Se `VITE_API_URL` não for definida, o build usa o fallback
-`https://sistema-provas-enade-api.vercel.app/api`. Defina a variável caso o projeto da API
-tenha outro domínio.
-
-### Backend (Root Directory: `backend`)
-
+- Framework: **Vite** (configurado em `vercel.json`)
 - Node.js: **24.x**
-- Build Command (definido em `backend/vercel.json`):
-  `npx prisma generate && npm run build`
-- Function: `api/index.mjs` (Fastify), com `dist/**` incluído no bundle
+- Install Command: `npm install --include=dev && npm --prefix backend install --include=dev`
+- Build Command: `npm --prefix backend run prisma:generate && npm --prefix backend run build && npm run build`
+- Output Directory: `dist`
+- Serverless Function: `api/index.mjs` (roteia `/api/*` e `/health` para o Fastify em `backend/dist/app.mjs`)
 - Variáveis de ambiente obrigatórias:
-  - `DATABASE_URL` — PostgreSQL acessível pela Vercel. Para Neon/Supabase, use a
-    URL **pooler** e acrescente `?pgbouncer=true&connect_timeout=15` (o pooler
-    evita esgotar conexões em ambiente serverless)
+  - `DATABASE_URL` — URL **pooler** da Neon com `?sslmode=require&pgbouncer=true&connect_timeout=15` (remova `channel_binding=require` se presente)
   - `JWT_SECRET` — chave forte, diferente da usada em desenvolvimento
   - `JWT_EXPIRES_IN` — opcional (padrão `7d`)
-  - `CORS_ORIGIN` — ex.: `https://sistema-provas-enade-ydfg.vercel.app`
+  - Não defina `VITE_API_URL` (ou defina como `/api`) para o frontend consumir a API no mesmo domínio sem CORS.
 
 > Antes do primeiro deploy (ou sempre que houver uma migration nova), aplique as
 > migrations no banco de produção com
-> `DATABASE_URL="<url-de-producao>" npm run prisma:migrate:deploy` a partir de
-> `backend/`. Use uma conexão direta do banco (não o pooler) para esse comando.
+> `DATABASE_URL="<url-direta-neon>" npm run prisma:migrate:deploy` a partir de
+> `backend/`. Use a conexão **direta** (sem `-pooler`) para esse comando.
+
+### Deploy Separado (opcional)
+
+Caso queira publicar a API em um projeto separado na Vercel, importe o mesmo repositório com **Root Directory** = `backend` (usando `backend/vercel.json`) e configure `VITE_API_URL=https://<projeto-backend>.vercel.app/api` no projeto do frontend e `CORS_ORIGIN` no projeto do backend.
 
 ---
 
