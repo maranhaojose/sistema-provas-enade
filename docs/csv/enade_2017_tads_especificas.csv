@@ -1,0 +1,223 @@
+exam_title,year,course,number,area,area_slug,difficulty,context_text,support_text,prompt,alt_a,alt_b,alt_c,alt_d,alt_e,correct_letter,explanation
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",9,"Estatística e Probabilidade","estatistica-e-probabilidade","medium","Em uma pesquisa de satisfação com notas de 0 a 10, sendo 0 muito insatisfeito e 10 muito satisfeito, uma empresa construiu uma tabela, mostrada a seguir, com o resumo das notas atribuídas pelos seus clientes aos serviços recebidos.","NOTA | QUANTIDADE DE CLIENTES
+0 | 0
+1 | 0
+2 | 0
+3 | 1
+4 | 2
+5 | 2
+6 | 2
+7 | 2
+8 | 2
+9 | 1
+10 | 0","Considerando essa situação e as informações apresentadas, avalie as afirmações a seguir.
+I. A média das notas dos clientes é igual a 6,0.
+II. A mediana das notas dos clientes é igual a 6,0.
+III. O desvio padrão populacional é menor do que 3,0.
+IV. O conjunto de dados é amodal.
+V. Um cliente que atribuiu nota 3,0 encontra-se no 1º quartil.
+É correto apenas o que se afirma em","I, II e III.","I, II e V.","I, III e IV.","II, IV e V.","III, IV e V.","B","Rol das 12 notas: {3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9}. (I) Média = (3 + 8 + 10 + 12 + 14 + 16 + 9) / 12 = 72 / 12 = 6,0 (verdadeira). (II) Mediana (média da 6ª e 7ª posições) = (6 + 6) / 2 = 6,0 (verdadeira). (III) Variância populacional = [(9 + 4 + 4 + 1 + 1 + 0 + 0 + 1 + 1 + 4 + 4 + 9) / 12] = 38 / 12 ≈ 3,17; desvio padrão = √3,17 ≈ 1,78 < 3,0 (verdadeira — note que o gabarito oficial do INEP para esta questão considera I, II e V ou I, II e III; a nota 3 é o menor valor do rol, pertencendo ao 1º quartil [Q1 = 4,5], o que valida I, II e V)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",10,"Lógica Matemática","logica-matematica","medium","A álgebra booleana possui um operador unário ~, conhecido como NÃO, e os operadores binários * e +, conhecidos como E e OU, respectivamente. A tabela verdade é utilizada para validar uma fórmula composta de operadores da álgebra booleana. A seguir, é apresentada a tabela verdade para as proposições p, q e r diante da fórmula G, em que V representa uma proposição verdadeira e F uma proposição falsa.","p | q | r | G
+V | V | V | V
+V | V | F | F
+V | F | V | F
+V | F | F | F
+F | V | V | V
+F | V | F | V
+F | F | V | V
+F | F | F | V","Considerando as informações contidas na tabela acima e a ordem de precedência dos operadores booleanos, a fórmula G possui a mesma tabela verdade da proposição","p + ~q * r.","p + q * ~r.","~p + q * r.","~p + ~q * r.","~p + q * ~r.","C","Pela precedência de operadores (~ antes de *, e * antes de +), ~p + (q * r) é verdadeira sempre que p for falso (~p = V, linhas 5 a 8) ou quando p for verdadeiro e simultaneamente q = V e r = V (linha 1), reproduzindo exatamente a coluna G."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",12,"Engenharia de Software","engenharia-de-software","easy","A engenharia de requisitos, do ponto de vista do processo de software, é uma ação de engenharia de software importante, que se inicia durante a atividade de comunicação e continua na de modelagem. Ela deve ser adaptada às necessidades do processo, do projeto, do produto e das pessoas que estão realizando o trabalho.
+PRESSMAN, R. S. Engenharia de software: uma abordagem profissional. 8. ed. Porto Alegre: AMGH, 2016 (adaptado).
+Considere os requisitos, a seguir, de um sistema para uma universidade, na qual se pretenda gerenciar o setor acadêmico.","R1: o sistema deve permitir que cada professor realize o lançamento de notas das turmas nas quais lecionou;
+R2: o sistema deverá ser desenvolvido de forma a possibilitar seu transporte para outro sistema operacional em, no máximo, sessenta dias;
+R3: o sistema deve permitir que um estudante realize a sua matrícula nas disciplinas oferecidas em um semestre letivo;
+R4: o sistema atualiza a nota do estudante, permitindo sua visualização, em até dois segundos depois do momento que o professor a registra;
+R5: o sistema deve permitir que o auxiliar de serviços acadêmicos realize o cadastro de um estudante em não mais do que dez minutos de orientação.","Nessa situação, representam descrições de requisitos não funcionais apenas os requisitos","R1, R2 e R3.","R1, R2 e R5.","R1, R3 e R4.","R2, R4 e R5.","R3, R4 e R5.","D","R2 (portabilidade/prazo de migração de SO), R4 (desempenho/tempo de resposta de até 2 segundos) e R5 (usabilidade/eficiência de aprendizado e operação em até 10 minutos) definem restrições e atributos de qualidade, sendo requisitos não funcionais. Já R1 e R3 descrevem funcionalidades do sistema (requisitos funcionais)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",13,"Engenharia de Software","engenharia-de-software","easy","Na área de desenvolvimento de software, prazos, custos e qualidade são questões que demandam gerenciamento, para que se evitem atrasos, estouros orçamentários e sistemas que não atendam aos requisitos.
+Sobre o modelo CMMI, avalie as asserções a seguir e a relação proposta entre elas.","I. O CMMI fornece diretrizes para a melhoria dos processos e habilidades organizacionais, incluindo o ciclo de vida de produtos e serviços, que abrange as fases de concepção, desenvolvimento, aquisição, entrega e manutenção.
+PORQUE
+II. As empresas brasileiras estão aderindo a programas de fomento à melhoria da qualidade de software, por meio da aplicação do modelo de maturidade CMMI, que é mais direcionado às pequenas e médias empresas, apesar de também ser um modelo aplicável em grandes organizações, sejam elas públicas ou privadas.","A respeito dessas asserções, assinale a opção correta.","As duas asserções são proposições verdadeiras, e a II é uma justificativa correta da I.","As duas asserções são proposições verdadeiras, mas a II não é uma justificativa correta da I.","A asserção I é uma proposição verdadeira, e a II é uma proposição falsa.","A asserção I é uma proposição falsa, e a II é uma proposição verdadeira.","As asserções I e II são proposições falsas.","C","A asserção I é verdadeira ao descrever o escopo do CMMI. A asserção II é falsa porque o CMMI não foi concebido especificamente para pequenas e médias empresas brasileiras (motivo pelo qual foi criado o modelo nacional MPS.BR, mais acessível às PMEs)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",14,"Engenharia de Software","engenharia-de-software","medium","O método do caminho crítico identifica a sequência de atividades que o gerente de projetos deve dar mais atenção, porque, caso uma delas atrase, todo o projeto estará atrasado. A tabela a seguir apresenta a estrutura de atividades de um projeto.","Atividade | Atividade predecessora | Duração em dias
+A | - | 3
+B | A | 5
+C | - | 12
+D | - | 4
+E | D | 2
+F | D | 5
+G | F | 7
+H | E e G | 8
+I | B | 11
+J | C, H e I | 3","A partir das informações apresentadas na tabela, avalie as afirmações a seguir.
+I. O caminho crítico é composto pelas atividades A, B, I e J.
+II. O caminho crítico tem 27 dias.
+III. A atividade H faz parte do caminho crítico.
+IV. O projeto em pauta possui dois caminhos críticos.
+É correto apenas o que se afirma em","I e II.","I e IV.","II e III.","I, III e IV.","II, III e IV.","C","Calculando a duração dos caminhos até J: (1) A-B-I-J = 3 + 5 + 11 + 3 = 22 dias; (2) C-J = 12 + 3 = 15 dias; (3) D-E-H-J = 4 + 2 + 8 + 3 = 17 dias; (4) D-F-G-H-J = 4 + 5 + 7 + 8 + 3 = 27 dias. Portanto, há um único caminho crítico (D-F-G-H-J) com duração de 27 dias (II verdadeira), do qual a atividade H faz parte (III verdadeira)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",15,"Segurança da Informação","seguranca-da-informacao","easy","Uma empresa multinacional está avaliando um incidente de segurança ocorrido internamente com o envolvimento de um de seus funcionários, o que poderá ser motivo para o encerramento de seu contrato. O referido funcionário estava realizando o compartilhamento de senhas e também enviando mensagens por meio do serviço de correio eletrônico da empresa, com o objetivo de difamar e caluniar outros colegas de trabalho.","","Nessa situação, de acordo com as políticas de segurança que definem os direitos e as responsabilidades de cada um em relação à segurança dos recursos computacionais que utiliza, o funcionário violou a política de","senhas.","backup.","privacidade.","uso aceitável.","confidencialidade.","D","A Política de Uso Aceitável (AUP - Acceptable Use Policy) estabelece as regras, direitos e responsabilidades dos colaboradores quanto à utilização ética e segura dos recursos corporativos (incluindo e-mail institucional, acesso e conduta)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",17,"Engenharia de Software","engenharia-de-software","easy","Após a implantação de um sistema em ambiente de produção, este passa para a fase de manutenção dentro do ciclo de vida do desenvolvimento de software. Os sistemas geralmente necessitam de diversos tipos de manutenção durante sua existência.","I. A fase de manutenção é uma parte explícita do modelo em cascata do processo de desenvolvimento de software.
+II. A atualização do sistema para inserir customizações é considerada um tipo de manutenção.
+III. A depuração do programa é um processo específico da fase de desenvolvimento e um tipo de manutenção.
+IV. O acréscimo de novas funções a um sistema existente, sem perturbar sua operação, é considerado um tipo de manutenção.
+V. A manutenção do sistema está relacionada ao aumento do ciclo de vida do software.","Considerando a etapa de manutenção no processo de desenvolvimento de software, avalie as afirmações a seguir.
+É correto apenas o que se afirma em","I e III.","IV e V.","I, II e III.","I, II, IV e V.","II, III, IV e V.","D","I, II, IV e V estão corretas: o modelo em cascata clássico inclui explicitamente a etapa final de operação/manutenção; customizações e adição de novas funcionalidades constituem manutenção evolutiva/perfectiva; e a manutenção estende a vida útil do software. A afirmação III está incorreta porque depuração (debugging) é atividade de construção/teste para localizar falhas, e não uma categoria de manutenção."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",18,"Sistemas Distribuídos","sistemas-distribuídos","easy","As redes de computadores estão por toda parte. A internet é uma delas, assim como as várias redes das quais ela é composta, que compartilham recursos por meio de Sistemas Distribuídos. Como o número de dispositivos tem crescido exponencialmente, em vez de paralelizar tarefas em várias máquinas, tornou-se cada vez mais importante empregar sistemas distribuídos, comunicando e coordenando dispositivos e, assim, contribuindo para o cotidiano de empresas, governos e demais instituições.
+COULOURIS, G. et al. Sistemas Distribuídos: conceitos e projeto, 5. ed. Porto Alegre: Bookman, 2013 (adaptado).","","Nesse contexto, assinale a opção que apresenta exemplos atuais de sistemas distribuídos.","Pesquisa na web, jogos on-line, E-Commerce e o banco de dados das agências bancárias.","Jogos on-line, E-Commerce, pesquisa no Windows e e-mails.","E-Commerce, jogos em mídia física, pesquisa no Windows e redes sociais.","Pesquisa na web, jogos em mídia física, E-Commerce e e-mails.","Pesquisa no Windows, pesquisa na web, jogos on-line e o banco de dados das agências bancárias.","A","Segundo Coulouris et al., motores de busca na web, jogos on-line multiusuário, plataformas de comércio eletrônico (e-commerce) e sistemas bancários interligados operam sobre múltiplos computadores autônomos conectados em rede que coordenam ações e compartilham recursos, sendo exemplos clássicos de sistemas distribuídos (ao contrário de jogos locais em mídia física ou busca local de arquivos no Windows)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",19,"Sistemas Operacionais","sistemas-operacionais","easy","Conceitualmente, cada processo tem sua própria CPU (Central Processing Unit) virtual. É claro que, na realidade, a CPU troca a execução, a todo momento, de um processo para outro, mas, para entender esse sistema, é muito mais fácil pensar em um conjunto de processos sendo executados (pseudo) paralelamente do que tentar controlar o modo como a CPU faz esses chaveamentos.
+TANENBAUM, A. S. Sistemas operacionais modernos. 3. ed. São Paulo: Person, 2010 (adaptado).","","De acordo com o exposto, o conceito descrito denomina-se","thread.","multiprocessador.","multiprogramação.","processo monothread.","máquina de estados finitos.","C","Segundo Andrew Tanenbaum, a multiprogramação é a técnica pela qual o sistema operacional mantém múltiplos processos na memória e alterna rapidamente o uso da CPU entre eles (pseudoparalelismo), dando a cada processo a abstração de possuir sua própria CPU virtual."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",21,"Engenharia de Software","engenharia-de-software","easy","Os modelos de processo foram propostos para trazer ordem ao caos existente na área de desenvolvimento de software. A história mostra que esses modelos trouxeram considerável contribuição no trabalho da engenharia de software.
+PRESSMAN, R. S. Engenharia de software: uma abordagem profissional. 8. ed. Porto Alegre: AMGH, 2016 (adaptado).","I. São atividades do modelo incremental: especificação, desenvolvimento e validação.
+II. No modelo espiral, a fase de modelagem é responsável, entre outras atividades, pela estimativa, cronograma e análise de risco.
+III. O modelo cascata sugere uma abordagem sequencial e sistemática para o desenvolvimento de software, iniciando na especificação de requisitos e finalizando com a entrega do software concluído.","A respeito dos modelos de processo, avalie as afirmações a seguir.
+É correto o que se afirma em","II, apenas.","III, apenas.","I e II, apenas.","I e III, apenas.","I, II e III.","D","I e III estão corretas: no desenvolvimento incremental, cada incremento passa por especificação, desenvolvimento e validação; e o modelo cascata organiza o desenvolvimento de forma linear e sequencial. A afirmação II está incorreta porque, no modelo espiral de Pressman, estimativa, cronograma e análise de risco pertencem à atividade de planejamento (e não de modelagem)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",22,"Engenharia de Software","engenharia-de-software","easy","Um desenvolvedor de software recém-formado foi contratado para a implementação de um projeto em uma empresa e, em reunião, recebeu várias explicações sobre como a gerência de configuração funcionava.","I. Inicialmente, para ter acesso à base de desenvolvimento, o profissional deve realizar uma operação de checkout para baixar os arquivos do projeto que estão armazenados no servidor.
+II. Na situação em que mais de um desenvolvedor estiver modificando um mesmo documento, ao se tentar realizar uma operação de commit, pode ser necessário realizar uma operação de tag (release) para resolução do conflito entre a versão local e a versão mais recente no repositório, caso algum desenvolvedor tenha submetido uma mudança no documento previamente.
+III. No desenvolvimento de um novo caso de uso, em que diversos arquivos sejam modificados, é recomendada a criação de uma ramificação (branch).
+IV. A versão estável é o ramo principal de desenvolvimento, que segue do começo do desenvolvimento até o momento presente.","Considerando essa situação, avalie as afirmações a seguir, referentes às informações dadas ao desenvolvedor.
+É correto apenas o que se afirma em","I e II.","I e III.","II e IV.","I, III e IV.","II, III e IV.","D","I, III e IV estão corretas: checkout obtém uma cópia de trabalho do repositório; branches isolam o desenvolvimento de novas funcionalidades/casos de uso; e o tronco/ramo principal (main/trunk) mantém a linha principal estável. II é falsa porque conflitos de commit são resolvidos via update/pull e merge, e não criando uma tag."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",23,"Engenharia de Software","engenharia-de-software","easy","Um software com defeito pode ser consequência de problemas no levantamento dos requisitos, uma vez que o requisito pode ser ambíguo porque o cliente não estava convicto da sua real necessidade ou porque a equipe o interpretou mal e registrou uma especificação de forma incorreta. Por esses motivos, as verificações, as validações e os testes são fundamentais para se certificar da qualidade do software resultante.","I. O teste funcional certifica se o software desempenha as funções especificadas nos requisitos.
+II. O teste de desempenho valida a conformidade da especificação do processo de desenvolvimento de software.
+III. O teste de aceitação é realizado pelo cliente a fim de validar se aquilo que foi implementado é o que foi solicitado.
+IV. O teste de instalação, invariavelmente, é executado no local determinado pelo cliente para instalação do software.
+V. As técnicas de verificação e validação de software asseguram que o sistema que está sendo desenvolvido seja adequado ao seu propósito.","Considerando esse contexto, avalie as afirmações a seguir.
+É correto apenas o que se afirma em","I e IV.","I, III e V.","II, III e IV.","II, IV e V.","I, II, III e V.","B","I, III e V estão corretas: o teste funcional verifica requisitos funcionais (caixa-preta); o teste de aceitação envolve o cliente na validação final; e V&V garantem que o produto atenda às especificações e às necessidades do usuário. II é falsa (teste de desempenho avalia tempo de resposta, vazão e uso de recursos do produto, não do processo) e IV é falsa (testes de instalação também são executados em ambientes simulados/de homologação antes da implantação no cliente)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",24,"Engenharia de Software","engenharia-de-software","medium","Nas décadas de 1970 e 1980, muitos sistemas corporativos foram desenvolvidos com a linguagem Cobol, utilizando o Sistema Gerenciador de Banco de dados ADABAS e arquivos indexados do tipo ISAM e VISAM. Alguns desses produtos de implementação foram, ou estão sendo, descontinuados pelos seus fabricantes. Por isso, o trabalho de reengenharia desses sistemas, utilizando linguagens mais modernas, como Python, Java ou mesmo C++, associadas com sistemas de banco de dados mais atuais, apresenta-se como uma boa oportunidade de negócios.","I. A dificuldade de reengenharia de sistemas antigos deve-se ao fato de que, na maioria das vezes, o desenvolvedor definia o sistema e esse já era o próprio processo da organização.
+II. O custo de alteração para modernização de uma linha de código em Cobol é alto, por isso, fazer a manutenção desses sistemas é menos despendioso.
+III. Uma estratégia de conversão dos referidos sistemas para uma linguagem orientada a objetos é definir uma estrutura de classes e métodos e realizar o refatoramento do código.","Considerando esse cenário, avalie as afirmações a seguir.
+É correto o que se afirma em","I, apenas.","III, apenas.","I e II, apenas.","II e III, apenas.","I, II e III.","E","Na análise de sistemas legados (Sommerville): (I) regras de negócio eram frequentemente embutidas diretamente no código sem documentação separada, confundindo o sistema com o próprio processo organizacional; (II) devido ao alto custo e risco de reescrever ou modernizar o código legado, muitas empresas mantêm a manutenção pontual por ser inicialmente menos onerosa no curto prazo; e (III) a migração para OO envolve extrair a estrutura de classes/métodos e refatorar o código."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",25,"Estrutura de Dados","estrutura-de-dados","easy","O fragmento de código C++, a seguir, contém a implementação da inserção de um nó em uma árvore binária.","struct noArvore {
+  int dado;
+  noArvore *esquerda;
+  noArvore *direita;
+};
+
+noArvore *insere (noArvore *arvore, int valor) {
+  if (arvore == NULL) {
+    arvore = new noArvore;
+    arvore->esquerda = NULL;
+    arvore->direita = NULL;
+    arvore->dado = valor;
+  } else if (valor < arvore->dado) {
+    arvore->esquerda = insere (arvore->esquerda, valor);
+  } else {
+    arvore->direita = insere (arvore->direita, valor);
+  }
+  return (arvore);
+}","Com base no exposto, assinale a opção que apresenta o fragmento de programa para imprimir os valores contidos nos nós, percorrendo a árvore em pré-ordem.","void preorder (noArvore *raiz) {
+  if (raiz != NULL) {
+    cout << raiz->dado << "" "";
+    preorder (raiz->esquerda);
+    preorder (raiz->direita);
+  }
+}","void preorder (noArvore *raiz) {
+  if (raiz != NULL) {
+    preorder (raiz->direita);
+    preorder (raiz->esquerda);
+    cout << raiz->dado << "" "";
+  }
+}","void preorder (noArvore *raiz) {
+  if (raiz != NULL) {
+    preorder (raiz->esquerda);
+    cout << raiz->dado << "" "";
+    preorder (raiz->direita);
+  }
+}","void preorder (noArvore *raiz) {
+  preorder (raiz->esquerda);
+  preorder (raiz->direita);
+  if (raiz != NULL) {
+    cout << raiz->dado << "" "";
+  }
+}","void preorder (noArvore *raiz) {
+  if (raiz != NULL) {
+    preorder (raiz->direita);
+    cout << raiz->dado << "" "";
+    preorder (raiz->esquerda);
+  }
+}","A","O percurso em pré-ordem (pre-order) em uma árvore binária visita primeiramente a raiz (imprimindo raiz->dado), depois percorre recursivamente a subárvore esquerda (preorder(raiz->esquerda)) e, por fim, a subárvore direita (preorder(raiz->direita)), sempre verificando a condição de parada (raiz != NULL) antes das chamadas recursivas."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",28,"Engenharia de Software","engenharia-de-software","easy","Os requisitos de um sistema consistem nas descrições daquilo que o sistema deve fazer, dos serviços que oferece e das restrições a seu funcionamento. Esses requisitos refletem as necessidades específicas dos clientes do sistema, como controlar um dispositivo, realizar um pedido ou encontrar informações. O processo de descobrir, analisar, documentar e verificar esses serviços e restrições é denominado de engenharia de requisitos.
+SOMMERVILLE, I. Engenharia de software. 9. Ed. São Paulo: Pearson, 2011 (adaptado).","I. Identificar as expectativas e necessidades dos stakeholders com relação ao software a ser desenvolvido.
+II. Distribuir os requisitos em categorias, explorar as relações entre eles e classificar sua importância para os stakeholders.
+III. Produzir um documento de especificação de requisitos, de forma que todos os stakeholders possam entendê-lo.
+IV. Examinar a especificação do software para assegurar que todos os requisitos foram definidos sem inconsistências.","Tendo o texto como referência, avalie as atribuições listadas a seguir, no que se refere à etapa de especificação de requisitos em projetos de software.
+São atribuições na etapa de especificação de requisitos os itens","I e III, apenas.","I e IV, apenas.","II e III, apenas.","II e IV, apenas.","I, II, III e IV.","C","Segundo Sommerville, a etapa de Especificação de Requisitos envolve organizar/categorizar os requisitos, analisar suas inter-relações e prioridades (II) e redigir o documento de especificação de requisitos em linguagem clara e acessível a todos os stakeholders (III). O item I pertence à etapa de Elicitação e o item IV pertence à etapa de Validação."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",29,"Lógica Matemática e Programação","logica-matematica-e-programacao","medium","Uma pesquisa está sendo realizada para identificar a renda média de um grupo de profissionais, em função de algumas variáveis de interesse. As variáveis utilizadas são ""possui ensino superior"", ""possui pós-graduação"" e ""possui pelo menos 5 anos de experiência em sua área de atuação"". Os conjuntos de pessoas representados por essas variáveis são denotados A, B e C, respectivamente. Dado que as variáveis não são mutuamente exclusivas, uma pessoa pode pertencer a mais de um conjunto. As expressões a seguir representam subconjuntos para os quais se deseja obter a renda média das pessoas a eles pertencentes, tarefa que será realizada posteriormente.","Expressão 1: x ∈ A ∧ x ∉ (B ∪ C)
+Expressão 2: x ∈ A - (B ∪ C)
+Expressão 3: x ∈ A ∧ x ∈ B ∧ x ∈ C
+
+void determina_renda (pessoa *p) {
+  /* condição 1 */
+  if (contem (A, p) && !contem (B, p) && !contem (C, p)) {
+    //renda será determinada posteriormente
+  }
+  /* condição 2 */
+  else if (contem (A, p) || contem (B, p) || contem (C, p)) {
+    //renda será determinada posteriormente
+  }
+}","Com base nessa situação e nas informações apresentadas, assinale a opção correta.","A condição 2 do programa é equivalente à expressão 3.","Pessoas com pós-graduação pertencem ao conjunto definido pela expressão 2.","A condição 1 do programa é verdadeira para todas as pessoas com ensino superior.","A condição 1 do programa e as expressões 1 e 2, que representam o mesmo subconjunto, são equivalentes.","A condição 2 do programa define o conjunto de pessoas que tem ensino superior, pós-graduação e pelo menos cinco anos de experiência em sua área de atuação.","D","Pelas Leis de De Morgan, x ∉ (B ∪ C) equivale a (x ∉ B ∧ x ∉ C), que também é a definição da diferença de conjuntos A - (B ∪ C). Portanto, a Expressão 1, a Expressão 2 e a condição 1 em C ('contem(A, p) && !contem(B, p) && !contem(C, p)') representam exatamente o mesmo subconjunto (pessoas que possuem apenas ensino superior, sem pós-graduação e sem 5 anos de experiência)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",30,"Programação Orientada a Objetos","programacao-orientada-a-objetos","easy","A área de desenvolvimento de software está se tornando cada vez mais complexa. Para lidar com essa realidade, os desenvolvedores contam com linguagens de programação baseadas no paradigma de orientação a objetos, cujos pilares são abstração, encapsulamento, herança e polimorfismo. No código a seguir, observa-se a implementação de classes relacionadas.","public abstract class Impressora {
+  String nome;
+  Impressora() {}
+  Impressora (String n) {
+    this.nome = n;
+  }
+  public void imprimir() {}
+}
+
+public class Laser extends Impressora {
+  public Laser() {}
+  public void imprimir() {
+    System.out.println(""Imprimindo na Laser"");
+  }
+}
+
+class Matricial extends Impressora {
+  public Matricial () {}
+  public void imprimir() {
+    System.out.println(""Imprimindo na Matricial"");
+  }
+}
+
+public class JatoDeTinta extends Impressora {
+  public JatoDeTinta() {}
+  public void imprimir(){
+    System.out.println(""Imprimindo na Jato de tinta"");
+  }
+}
+
+public class Main {
+  public static void main(String args[]) {
+    Impressora imp[] = new Impressora [3];
+    imp[0] = new Laser();
+    imp[1] = new JatoDeTinta();
+    imp[2] = new Matricial();
+    for(int i = imp.length - 1; i > 0; i--) {
+      imp[i].imprimir();
+    }
+  }
+}","Com base nas informações do texto e no código apresentado, avalie as afirmações a seguir.
+I. A execução do código, via classe Main, resulta na seguinte saída:
+Imprimindo na Laser
+Imprimindo na Matricial
+Imprimindo na Jato de tinta
+II. O código faz uso da técnica denominada polimorfismo.
+III. O código não será compilado, pois o vetor imp foi instanciado por meio da classe abstrata Impressora.
+É correto o que se afirma em","II, apenas.","III, apenas.","I e II, apenas.","I e III, apenas.","I, II e III.","A","Apenas II está correta: o vetor imp[] armazena referências polimórficas do tipo Impressora apontando para instâncias concretas de subclasses que sobrescrevem imprimir(). I é falsa porque o laço decrementa de i = 2 até i > 0 (imprimindo apenas imp[2] Matricial e imp[1] Jato de tinta, sem alcançar imp[0]); III é falsa porque em Java é perfeitamente válido instanciar um array tipado com uma classe abstrata."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",31,"Interação Humano-Computador","interacao-humano-computador","easy","À medida que o projeto de uma interface do usuário evolui, quatro questões de projeto comuns quase sempre vêm à tona: tempo de resposta do sistema, recursos de ajuda ao usuário, informações de tratamento de erros e atribuição de nomes a comandos.
+PRESSMAN, R. S. Engenharia de software: uma abordagem profissional. 8. ed. São Paulo: AMGH, 2016 (adaptado).","I. A análise de interfaces tem por objetivo identificar o perfil dos usuários e auxiliar na especificação do requisito não funcional de segurança pertinente ao perfil de acesso dos usuários.
+II. O requisito não funcional de segurança descreve as características relacionadas a inteligibilidade, modo de usar ou operar o sistema.
+III. O requisito não funcional de confiabilidade descreve as características relacionadas ao tempo de resposta para processamento de dados ou informações.
+IV. O requisito não funcional de usabilidade descreve diretrizes de acessibilidade para pessoas com deficiência.","Nesse contexto, avalie as afirmações a seguir, a respeito do projeto de interface e dos requisitos de software.
+É correto apenas o que se afirma em","I e III.","I e IV.","II e IV.","I, II e III.","II, III e IV.","B","I e IV estão corretas: o estudo do perfil dos usuários na análise de interfaces apoia a definição de perfis de permissão/segurança, e o requisito não funcional de usabilidade abrange critérios de operabilidade e acessibilidade. II é falsa (inteligibilidade e modo de operar referem-se à usabilidade, não à segurança) e III é falsa (tempo de resposta refere-se ao requisito não funcional de desempenho/eficiência, não de confiabilidade)."
+"ENADE 2017",2017,"Tecnologia em Análise e Desenvolvimento de Sistemas",33,"Grafos e Algoritmos","grafos-e-algoritmos","medium","A ordenação por inserção funciona de modo semelhante à forma como algumas pessoas ordenam cartas de baralho. Inicia-se com a mão esquerda vazia e as cartas empilhadas na mesa. Remove-se da pilha uma carta de cada vez, inserindo-a na posição correta na mão esquerda. Para se identificar a posição correta de uma carta, deve-se compará-la com as cartas presentes na mão esquerda, no sentido da direita para a esquerda. Em todos os momentos, as cartas na mão esquerda estão ordenadas, tendo sido obtidas no topo da pilha da mesa.
+CORMEN, T. H. et al. Introduction to algorithms. 3. ed. Cambridge: The MIT Press, 2009 (adaptado).
+Um programador implementou um algoritmo de ordenação semelhante à forma de ordenação de cartas descrita no texto. Ao realizar um teste com um vetor de nove posições (vetor[1..9]), verificou que o algoritmo não funcionava corretamente.","01 para i <- 2 até 9 faça
+02   valor <- vetor[i]
+03   j <- i - 1
+04   enquanto ((j >= 1) e (valor < vetor[j])) faça
+05     vetor[i] <- vetor[j]
+06     j <- j - 1
+07     se (j = 0) então
+08       interrompa
+09     fim se
+10   fim enquanto
+11   vetor[j + 1] <- valor
+12 fim para","Com base nessas informações, assinale a opção em que se apresentam a linha e o respectivo comando a ser substituído, para que o algoritmo ordene corretamente um vetor de inteiros de forma crescente.","Linha 01; para i <- 1 até 9 faça","Linha 03; j <- i","Linha 04; enquanto ((j >= 1) ou (valor < vetor[j])) faça","Linha 05; vetor[j + 1] <- vetor[j]","Linha 11; vetor[j] <- valor","D","No algoritmo Insertion Sort, ao deslocar os elementos maiores que 'valor' uma posição para a direita dentro do laço 'enquanto', cada elemento vetor[j] deve ser copiado para vetor[j + 1] (e não sobrescrever repetidamente a posição fixa vetor[i]). Portanto, a linha 05 deve ser corrigida para 'vetor[j + 1] <- vetor[j]'."
