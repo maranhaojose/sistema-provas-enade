@@ -14,10 +14,9 @@ import {
   ShieldAlert,
   UserCheck,
 } from "lucide-react";
-import { studyAreas } from "../data/areas";
 import { AuthError } from "../services/auth.service";
 import { questionService } from "../services/question.service";
-import type { AlternativeLetter } from "../types/question";
+import type { AlternativeLetter, StudyArea } from "../types/question";
 import {
   DIFFICULTY_LABELS,
   type CreateQuestionStatus,
@@ -44,6 +43,7 @@ interface FormValidationErrors {
 
 interface CreateQuestionScreenProps {
   readonly user: AppUser;
+  readonly studyAreas: readonly StudyArea[];
   readonly onNavigateHome: () => void;
   readonly onNavigateMyQuestions: () => void;
 }
@@ -69,6 +69,7 @@ function hasValidationErrors(errors: FormValidationErrors): boolean {
 
 export function CreateQuestionScreen({
   user,
+  studyAreas,
   onNavigateHome,
   onNavigateMyQuestions,
 }: CreateQuestionScreenProps) {
@@ -97,7 +98,7 @@ export function CreateQuestionScreen({
       studyAreas.find(
         (item) => item.title.toLowerCase() === area.trim().toLowerCase(),
       ) ?? null,
-    [area],
+    [area, studyAreas],
   );
 
   const filledAlternativesCount = useMemo(

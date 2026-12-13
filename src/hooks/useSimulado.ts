@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { attemptService } from "../services/attempt.service";
 import type { AnswerMap, Question, QuestionStatus } from "../types/question";
 
 export interface SimuladoStats {
@@ -11,9 +12,16 @@ export interface SimuladoStats {
   readonly isFinished: boolean;
 }
 
+export interface UseSimuladoOptions {
+  readonly userId?: string | null;
+  readonly attemptTitle?: string;
+  readonly persistForStudent?: boolean;
+  readonly onProgressPersisted?: () => void;
+}
+
 export interface UseSimuladoResult {
   readonly currentIndex: number;
-  readonly currentQuestion: Question;
+  readonly currentQuestion: Question | undefined;
   readonly answers: AnswerMap;
   readonly stats: SimuladoStats;
   readonly currentSelection: number | null;
@@ -29,15 +37,40 @@ export interface UseSimuladoResult {
   readonly restart: () => void;
 }
 
-export function useSimulado(questions: readonly Question[]): UseSimuladoResult {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  // Guarda seleções e confirmações indexadas pelo id da questão.
-  const [answers, setAnswers] = useState<AnswerMap>({});
+export function useSimulado(
+  questions: readonly Question[],
+  options: UseSimuladoOptions = {},
+): UseSimuladoResult {
+  const {
+    userId = null,
+    attemptTitle = "Simulado ENADE",
+    persistForStudent = false,
+    onProgressPersisted,
+  } = options;
 
-  // Ao trocar de caderno (ex.: mudar de ano do ENADE ou de disciplina), volta para a 1ª questão.
+  const [currentIndex, setCurrentIndex] = useState(0);
+  // Guarda seleções e confirmações da sessão indexadas pelo id da questão.
+  const [answers, setAnswers] = useState<AnswerMap>({});
+  const attemptIdRef = useRef<string | null>(null);
+  const attemptPromiseRef = useRef<Promise<string> | null>(null);
+  const finishedAttemptRef = useRef<boolean>(false);
+
+  // Limpa respostas da sessão ao trocar de conta ou sair.
+  useEffect(() => {
+    setAnswers({});
+    setCurrentIndex(0);
+    attemptIdRef.current = null;
+    attemptPromiseRef.current = null;
+    finishedAttemptRef.current = false;
+  }, [userId]);
+
+  // Ao trocar de caderno (ano ou disciplina), reinicia o ponteiro de tentativa ativa.
   useEffect(() => {
     setCurrentIndex(0);
-  }, [questions]);
+    attemptIdRef.current = null;
+    attemptPromiseRef.current = null;
+    finishedAttemptRef.current = false;
+  }, [questions, attemptTitle]);
 
   const safeIndex =
     questions.length > 0 ? Math.min(currentIndex, questions.length - 1) : 0;
@@ -76,6 +109,25 @@ export function useSimulado(questions: readonly Question[]): UseSimuladoResult {
     };
   }, [answers, questions]);
 
+  const ensureAttemptId = useCallback(async (): Promise<string> => {
+    if (attemptIdRef.current) {
+      return attemptIdRef.current;
+    }
+    if (!attemptPromiseRef.current) {
+      attemptPromiseRef.current = attemptService
+        .createAttempt(attemptTitle)
+        .then((attempt) => {
+          attemptIdRef.current = attempt.id;
+          return attempt.id;
+        })
+        .catch((error) => {
+          attemptPromiseRef.current = null;
+          throw error;
+        });
+    }
+    return attemptPromiseRef.current;
+  }, [attemptTitle]);
+
   const selectAlternative = useCallback(
     (alternativeIndex: number) => {
       if (!currentQuestion) return;
@@ -98,15 +150,52 @@ export function useSimulado(questions: readonly Question[]): UseSimuladoResult {
 
   const confirmAnswer = useCallback(() => {
     if (!currentQuestion) return;
+
+    const existing = answers[currentQuestion.id];
+    if (!existing || existing.confirmed) return;
+
+    const selectedAlternative = currentQuestion.alternatives[existing.selectedIndex];
+    const confirmedCountAfter =
+      questions.filter((q) => answers[q.id]?.confirmed).length + 1;
+    const willFinishExam =
+      questions.length > 0 && confirmedCountAfter >= questions.length;
+
     setAnswers((previous) => {
-      const existing = previous[currentQuestion.id];
-      if (!existing || existing.confirmed) return previous;
+      const current = previous[currentQuestion.id];
+      if (!current || current.confirmed) return previous;
       return {
         ...previous,
-        [currentQuestion.id]: { ...existing, confirmed: true },
+        [currentQuestion.id]: { ...current, confirmed: true },
       };
     });
-  }, [currentQuestion]);
+
+    if (persistForStudent && selectedAlternative) {
+      void (async () => {
+        try {
+          const attemptId = await ensureAttemptId();
+          await attemptService.submitAnswer(
+            attemptId,
+            currentQuestion.id,
+            selectedAlternative.letter,
+          );
+          if (willFinishExam && !finishedAttemptRef.current) {
+            finishedAttemptRef.current = true;
+            await attemptService.finishAttempt(attemptId);
+          }
+          onProgressPersisted?.();
+        } catch (error) {
+          console.error("Não foi possível salvar a resposta no servidor:", error);
+        }
+      })();
+    }
+  }, [
+    answers,
+    currentQuestion,
+    ensureAttemptId,
+    onProgressPersisted,
+    persistForStudent,
+    questions,
+  ]);
 
   const goToQuestion = useCallback(
     (index: number) => {
@@ -153,6 +242,9 @@ export function useSimulado(questions: readonly Question[]): UseSimuladoResult {
       return next;
     });
     setCurrentIndex(0);
+    attemptIdRef.current = null;
+    attemptPromiseRef.current = null;
+    finishedAttemptRef.current = false;
   }, [questions]);
 
   return {

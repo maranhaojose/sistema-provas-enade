@@ -1,60 +1,22 @@
-import enadeData from "./enade-questions.json";
 import type {
-  AlternativeLetter,
-  AreaCategory,
-  Difficulty,
   ExamMeta,
   Question,
   SimuladoNavigationContext,
-  StudentProfile,
 } from "../types/question";
 
-/**
- * Questões extraídas e normalizadas diretamente do arquivo `enade-questions.json`.
- * Sempre que o JSON for atualizado (novas questões ou novos temas), a aplicação
- * reflete automaticamente a mudança.
- */
-export const questions: readonly Question[] = enadeData.areas.flatMap((area) =>
-  area.questions.map((q) => ({
-    id: q.id,
-    areaSlug: area.slug,
-    category: area.category as Exclude<AreaCategory, "Todas as Áreas">,
-    year: q.year,
-    subject: area.title,
-    courseArea: q.courseArea,
-    difficulty: q.difficulty as Difficulty,
-    statement: q.statement,
-    ...(q.supportBlock ? { supportBlock: q.supportBlock } : {}),
-    command: q.command,
-    alternatives: q.alternatives.map((alt) => ({
-      letter: alt.letter as AlternativeLetter,
-      text: alt.text,
-    })),
-    correctIndex: q.correctIndex,
-    explanation: q.explanation,
-  })),
-);
-
-export const examMeta: ExamMeta = {
-  title: enadeData.examMeta.title,
-  course: enadeData.examMeta.course,
-  year: enadeData.examMeta.year,
-  totalQuestions: questions.length,
-  durationMinutes: enadeData.examMeta.durationMinutes,
-};
-
-export const student: StudentProfile = {
-  name: enadeData.student.name,
-  registration: enadeData.student.registration,
-  initials: enadeData.student.initials,
-  course: enadeData.student.course,
+export const DEFAULT_EXAM_META: ExamMeta = {
+  title: "Simulado ENADE",
+  course: "Sistemas de Computação",
+  year: new Date().getFullYear(),
+  totalQuestions: 0,
+  durationMinutes: 120,
 };
 
 /**
  * Garante que estudantes jamais visualizem questões removidas logicamente ou em
- * rascunho, aguardando revisão ou rejeitadas. Questões do banco estático oficial
- * (sem status editorial explícito) ou marcadas como `PUBLISHED` pelo backend
- * permanecem visíveis desde que não tenham `deletedAt`.
+ * rascunho, aguardando revisão ou rejeitadas. Questões do banco oficial
+ * marcadas como `PUBLISHED` (ou sem status editorial explícito) permanecem
+ * visíveis desde que não tenham `deletedAt`.
  */
 export function isQuestionPublishedForStudents(question: Question): boolean {
   if (question.deletedAt) {
@@ -120,16 +82,10 @@ export function filterQuestionsByContext(
     );
     const matchesSupport =
       question.supportBlock?.content.toLowerCase().includes(normalizedQuery) ?? false;
-    const matchesAlternative = question.alternatives.some((alt) =>
-      alt.text.toLowerCase().includes(normalizedQuery),
-    );
+    const matchesYear = String(question.year).includes(normalizedQuery);
 
     return (
-      matchesSubject ||
-      matchesCommand ||
-      matchesStatement ||
-      matchesSupport ||
-      matchesAlternative
+      matchesSubject || matchesCommand || matchesStatement || matchesSupport || matchesYear
     );
   });
 

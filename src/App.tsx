@@ -26,12 +26,26 @@ import { ResultsModal } from "./components/ResultsModal";
 import { UserProfileModal, type UserModalTab } from "./components/UserProfileModal";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { useSimulado } from "./hooks/useSimulado";
-import { examMeta, filterQuestionsByContext, questions, student } from "./data/questions";
-import { availableYears, studyAreas } from "./data/areas";
+import { DEFAULT_EXAM_META, filterQuestionsByContext } from "./data/questions";
+import {
+  attemptService,
+  EMPTY_STUDY_SUMMARY,
+  type StudentStudySummary,
+} from "./services/attempt.service";
+import {
+  buildCatalogView,
+  catalogService,
+  type AcademicAreaRecord,
+} from "./services/catalog.service";
 import { cn } from "./lib/utils";
 import type { AuthRole } from "./types/auth";
 import type { AppUser } from "./types/user";
-import type { SimuladoNavigationContext, StudentProfile } from "./types/question";
+import type {
+  Question,
+  SimuladoNavigationContext,
+  StudentProfile,
+  StudyArea,
+} from "./types/question";
 
 const AUTH_ROLE_TO_USER_ROLE: Record<AuthRole, AppUser["role"]> = {
   student: "STUDENT",
@@ -39,10 +53,16 @@ const AUTH_ROLE_TO_USER_ROLE: Record<AuthRole, AppUser["role"]> = {
   admin: "ADMIN",
 };
 
+const EMPTY_STUDENT_PROFILE: StudentProfile = {
+  name: "",
+  initials: "",
+  registration: "",
+  course: "",
+};
+
 function buildStudentProfile(user: AppUser): StudentProfile {
   if (user.role === "STUDENT") {
     return {
-      ...student,
       name: user.name,
       initials: user.initials,
       registration: user.registration,
@@ -50,10 +70,20 @@ function buildStudentProfile(user: AppUser): StudentProfile {
     };
   }
 
-  return { ...student, name: user.name, initials: user.initials };
+  return {
+    name: user.name,
+    initials: user.initials,
+    registration:
+      user.role === "PROFESSOR"
+        ? user.institutionalId
+        : user.employeeCode,
+    course: user.role === "PROFESSOR" ? user.department : user.sector,
+  };
 }
 
-function readInitialRouteFromUrl(): {
+function readInitialRouteFromUrl(
+  studyAreas: readonly StudyArea[] = [],
+): {
   view: AppView;
   context: SimuladoNavigationContext | null;
 } {
@@ -97,7 +127,7 @@ function readInitialRouteFromUrl(): {
             ? `Prova ENADE ${parsedYear} · Todas as Questões`
             : searchQuery
               ? `Busca: "${searchQuery}"`
-              : `${examMeta.title} · Todas as Edições`),
+              : `${DEFAULT_EXAM_META.title} · Todas as Edições`),
         searchQuery,
       },
     };
@@ -110,8 +140,11 @@ function AppContent() {
   const { user, isInitializing: isAuthInitializing, logout, updateUser } = useAuth();
   const [authModalRole, setAuthModalRole] = useState<AppUser["role"] | null>(null);
   const [showLogoutNotice, setShowLogoutNotice] = useState(false);
-  const [routeState, setRouteState] = useState(readInitialRouteFromUrl);
-  const [studentProfile, setStudentProfile] = useState<StudentProfile>(student);
+  const [routeState, setRouteState] = useState(() => readInitialRouteFromUrl());
+  const [dbQuestions, setDbQuestions] = useState<readonly Question[]>([]);
+  const [academicAreas, setAcademicAreas] = useState<readonly AcademicAreaRecord[]>([]);
+  const [isCatalogLoading, setIsCatalogLoading] = useState(true);
+  const [studySummary, setStudySummary] = useState<StudentStudySummary>(EMPTY_STUDY_SUMMARY);
   const [isResultsOpen, setIsResultsOpen] = useState(false);
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -123,9 +156,54 @@ function AppContent() {
   const activeView = routeState.view;
   const navContext = routeState.context;
 
+  const refreshCatalog = useCallback(async () => {
+    setIsCatalogLoading(true);
+    try {
+      const [loadedQuestions, loadedAreas] = await Promise.all([
+        catalogService.fetchPublicQuestions().catch(() => [] as Question[]),
+        catalogService.fetchAcademicAreas().catch(() => [] as AcademicAreaRecord[]),
+      ]);
+      setDbQuestions(loadedQuestions);
+      setAcademicAreas(loadedAreas);
+    } finally {
+      setIsCatalogLoading(false);
+    }
+  }, []);
+
+  const refreshSummary = useCallback(async () => {
+    if (!user) {
+      setStudySummary(EMPTY_STUDY_SUMMARY);
+      return;
+    }
+    try {
+      const nextSummary = await attemptService.getSummary();
+      setStudySummary(nextSummary);
+    } catch {
+      setStudySummary(EMPTY_STUDY_SUMMARY);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void refreshCatalog();
+  }, [refreshCatalog]);
+
+  useEffect(() => {
+    void refreshSummary();
+  }, [refreshSummary]);
+
+  const catalog = useMemo(
+    () => buildCatalogView(dbQuestions, academicAreas, studySummary),
+    [dbQuestions, academicAreas, studySummary],
+  );
+
+  const studentProfile = useMemo<StudentProfile>(
+    () => (user ? buildStudentProfile(user) : EMPTY_STUDENT_PROFILE),
+    [user],
+  );
+
   const activeQuestions = useMemo(
-    () => filterQuestionsByContext(questions, navContext),
-    [navContext],
+    () => filterQuestionsByContext(catalog.questions, navContext),
+    [catalog.questions, navContext],
   );
 
   const {
@@ -142,19 +220,22 @@ function AppContent() {
     goToPrevious,
     getStatus,
     restart,
-  } = useSimulado(activeQuestions);
+  } = useSimulado(activeQuestions, {
+    userId: user?.id ?? null,
+    attemptTitle: navContext?.areaTitle ?? catalog.examMeta.title,
+    persistForStudent: user?.role === "STUDENT",
+    onProgressPersisted: () => {
+      void refreshSummary();
+    },
+  });
 
   useEffect(() => {
     const handlePopState = () => {
-      setRouteState(readInitialRouteFromUrl());
+      setRouteState(readInitialRouteFromUrl(catalog.studyAreas));
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  useEffect(() => {
-    if (user) setStudentProfile(buildStudentProfile(user));
-  }, [user]);
+  }, [catalog.studyAreas]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -202,7 +283,7 @@ function AppContent() {
         !navContext?.areaSlug?.startsWith("enade-");
 
       if (isSpecificTheme && navContext?.areaSlug) {
-        const matchedArea = studyAreas.find((a) => a.slug === navContext.areaSlug);
+        const matchedArea = catalog.studyAreas.find((a) => a.slug === navContext.areaSlug);
         handleNavigateToSimulado({
           ...navContext,
           year,
@@ -228,7 +309,7 @@ function AppContent() {
         });
       }
     },
-    [handleNavigateToSimulado, navContext],
+    [catalog.studyAreas, handleNavigateToSimulado, navContext],
   );
 
   const handleNavigateHome = useCallback(() => {
@@ -236,7 +317,9 @@ function AppContent() {
       window.history.pushState({ view: "dashboard" }, "", window.location.pathname);
     }
     setRouteState((previous) => ({ ...previous, view: "dashboard" }));
-  }, []);
+    void refreshCatalog();
+    void refreshSummary();
+  }, [refreshCatalog, refreshSummary]);
 
   const handleNavigateMyQuestions = useCallback(() => {
     if (typeof window !== "undefined") {
@@ -318,9 +401,18 @@ function AppContent() {
     setIsMobileNavOpen(false);
     setAuthModalRole(null);
     setAdminPanelTab(null);
+    setStudySummary(EMPTY_STUDY_SUMMARY);
     logout();
     setShowLogoutNotice(true);
   };
+
+  const handleUpdateUser = useCallback(
+    (nextUser: AppUser) => {
+      updateUser(nextUser);
+      void refreshSummary();
+    },
+    [refreshSummary, updateUser],
+  );
 
   if (isAuthInitializing) {
     return (
@@ -335,6 +427,9 @@ function AppContent() {
       <>
         <AccessPortalScreen
           logoutNotice={showLogoutNotice}
+          totalQuestions={catalog.questions.length}
+          studyAreas={catalog.studyAreas}
+          availableYears={catalog.availableYears}
           onSelectRole={handleSelectAuthRole}
         />
         {authModalRole && (
@@ -358,6 +453,9 @@ function AppContent() {
         activeYear={navContext?.year}
         activeAreaSlug={navContext?.areaSlug}
         user={user}
+        studyAreas={catalog.studyAreas}
+        availableYears={catalog.availableYears}
+        yearQuestionsCount={catalog.yearQuestionsCount}
         onToggleExpand={() => setIsSidebarExpanded((value) => !value)}
         onCloseMobile={() => setIsMobileNavOpen(false)}
         onNavigateHome={handleNavigateHome}
@@ -373,7 +471,7 @@ function AppContent() {
       {/* Área Principal (Header limpo + Conteúdo) */}
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
-          exam={examMeta}
+          exam={catalog.examMeta}
           user={user}
           student={studentProfile}
           stats={stats}
@@ -387,7 +485,17 @@ function AppContent() {
         />
 
         {activeView === "dashboard" ? (
-          <Dashboard user={user} answers={answers} onStartSimulado={handleNavigateToSimulado} />
+          <Dashboard
+            user={user}
+            answers={answers}
+            questions={catalog.questions}
+            studyAreas={catalog.studyAreas}
+            availableYears={catalog.availableYears}
+            yearQuestionsCount={catalog.yearQuestionsCount}
+            studySummary={studySummary}
+            isCatalogLoading={isCatalogLoading}
+            onStartSimulado={handleNavigateToSimulado}
+          />
         ) : activeView === "my-questions" ? (
           <MyQuestionsScreen
             user={user}
@@ -397,6 +505,7 @@ function AppContent() {
         ) : activeView === "create-question" ? (
           <CreateQuestionScreen
             user={user}
+            studyAreas={catalog.studyAreas}
             onNavigateHome={handleNavigateHome}
             onNavigateMyQuestions={handleNavigateMyQuestions}
           />
@@ -430,7 +539,7 @@ function AppContent() {
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs font-medium text-slate-500">
-                    {examMeta.title} · {examMeta.course}
+                    {catalog.examMeta.title} · {catalog.examMeta.course}
                     {typeof navContext?.year === "number" ? ` · Edição ${navContext.year}` : ""}
                     {navContext?.searchQuery ? ` · Busca: "${navContext.searchQuery}"` : ""}
                   </p>
@@ -456,7 +565,7 @@ function AppContent() {
                   >
                     Todos os anos
                   </button>
-                  {availableYears.map((year) => {
+                  {catalog.availableYears.map((year) => {
                     const isSelected = navContext?.year === year;
                     return (
                       <button
@@ -479,7 +588,7 @@ function AppContent() {
                 <div className="hidden items-center gap-3 border-l border-slate-200 pl-3 text-[11px] font-semibold text-slate-400 xl:flex">
                   <span className="inline-flex items-center gap-1.5">
                     <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    {examMeta.durationMinutes} min
+                    {catalog.examMeta.durationMinutes} min
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
@@ -541,7 +650,7 @@ function AppContent() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Ver todas as {questions.length} questões
+                    Ver todas as {catalog.questions.length} questões
                   </button>
                 </div>
               </div>
@@ -554,7 +663,9 @@ function AppContent() {
       <MetricsModal
         isOpen={isMetricsOpen}
         student={studentProfile}
-        stats={stats}
+        studySummary={studySummary}
+        studyAreas={catalog.studyAreas}
+        totalBankQuestions={catalog.questions.length}
         onClose={() => setIsMetricsOpen(false)}
         onStartSimulado={() => handleNavigateToSimulado()}
       />
@@ -576,7 +687,7 @@ function AppContent() {
         initialTab={userModalTab}
         user={user}
         onClose={() => setIsUserModalOpen(false)}
-        onUpdateUser={updateUser}
+        onUpdateUser={handleUpdateUser}
         onLogout={handleLogout}
       />
 

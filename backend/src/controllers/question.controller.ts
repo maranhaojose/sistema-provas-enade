@@ -22,6 +22,14 @@ const questionInclude = {
   alternatives: {
     orderBy: { letter: "asc" as const },
   },
+  exam: {
+    select: {
+      id: true,
+      title: true,
+      year: true,
+      course: true,
+    },
+  },
 } as const;
 
 export async function listQuestionsHandler(

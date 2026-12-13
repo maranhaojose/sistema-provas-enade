@@ -31,7 +31,6 @@ import type { AppView } from "./Header";
 import { RoleGuard } from "./RoleGuard";
 import type { AppUser } from "../types/user";
 import type { SimuladoNavigationContext, StudyArea } from "../types/question";
-import { availableYears, studyAreas, yearQuestionsCount } from "../data/areas";
 import { cn } from "../lib/utils";
 
 const areaIconMap = {
@@ -52,6 +51,9 @@ interface AppSidebarProps {
   readonly activeYear?: number | "Todos";
   readonly activeAreaSlug?: string;
   readonly user: AppUser;
+  readonly studyAreas: readonly StudyArea[];
+  readonly availableYears: readonly number[];
+  readonly yearQuestionsCount: Readonly<Record<number, number>>;
   readonly onToggleExpand: () => void;
   readonly onCloseMobile: () => void;
   readonly onNavigateHome: () => void;
@@ -71,6 +73,9 @@ export function AppSidebar({
   activeYear,
   activeAreaSlug,
   user,
+  studyAreas,
+  availableYears,
+  yearQuestionsCount,
   onToggleExpand,
   onCloseMobile,
   onNavigateHome,

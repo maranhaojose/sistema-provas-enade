@@ -10,16 +10,21 @@ import {
   Users,
 } from "lucide-react";
 import type { AuthRole } from "../types/auth";
-import { availableYears, studyAreas } from "../data/areas";
-import { questions } from "../data/questions";
+import type { StudyArea } from "../types/question";
 
 interface AccessPortalScreenProps {
   readonly logoutNotice?: boolean;
+  readonly totalQuestions: number;
+  readonly studyAreas: readonly StudyArea[];
+  readonly availableYears: readonly number[];
   readonly onSelectRole: (role: AuthRole) => void;
 }
 
 export function AccessPortalScreen({
   logoutNotice = false,
+  totalQuestions,
+  studyAreas,
+  availableYears,
   onSelectRole,
 }: AccessPortalScreenProps) {
   const latestYear = availableYears[0];
@@ -27,7 +32,9 @@ export function AccessPortalScreen({
   const yearsRange =
     oldestYear && latestYear && oldestYear !== latestYear
       ? `${oldestYear}–${latestYear}`
-      : String(latestYear ?? "");
+      : latestYear
+        ? String(latestYear)
+        : "—";
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-slate-50">
@@ -140,7 +147,7 @@ export function AccessPortalScreen({
             <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
               <div className="rounded-2xl border border-slate-200/80 bg-white/85 p-3.5 shadow-sm backdrop-blur-sm">
                 <p className="text-xl font-extrabold tabular-nums tracking-tight text-slate-900 sm:text-2xl">
-                  {questions.length}
+                  {totalQuestions}
                 </p>
                 <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
                   Questões oficiais
@@ -319,7 +326,7 @@ export function AccessPortalScreen({
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs font-medium text-slate-400 sm:px-6 lg:px-8">
           <span>SimulaENADE · Preparação para Sistemas de Computação</span>
           <span>
-            {questions.length} questões · {studyAreas.length} disciplinas · {availableYears.length}{" "}
+            {totalQuestions} questões · {studyAreas.length} disciplinas · {availableYears.length}{" "}
             edições
           </span>
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, Save, X } from "lucide-react";
-import { studyAreas } from "../data/areas";
 import { AuthError } from "../services/auth.service";
+import { catalogService, slugifyArea, type AcademicAreaRecord } from "../services/catalog.service";
 import { questionService } from "../services/question.service";
 import type { AlternativeLetter } from "../types/question";
 import {
@@ -57,6 +57,23 @@ export function MyQuestionEditModal({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [availableAreas, setAvailableAreas] = useState<readonly AcademicAreaRecord[]>([]);
+
+  useEffect(() => {
+    if (!question) return;
+    let active = true;
+    void catalogService
+      .fetchAcademicAreas()
+      .then((areas) => {
+        if (active) setAvailableAreas(areas);
+      })
+      .catch(() => {
+        // Sugestões opcionais; o campo permite entrada livre.
+      });
+    return () => {
+      active = false;
+    };
+  }, [question]);
 
   useEffect(() => {
     if (!question) return;
@@ -126,15 +143,16 @@ export function MyQuestionEditModal({
       return;
     }
 
-    const matchedArea = studyAreas.find(
-      (item) => item.title.toLowerCase() === trimmedArea.toLowerCase(),
+    const matchedArea = availableAreas.find(
+      (item) => item.name.toLowerCase() === trimmedArea.toLowerCase(),
     );
+    const resolvedAreaSlug = matchedArea?.slug ?? slugifyArea(trimmedArea);
 
     setIsSaving(true);
     try {
       const updated = await questionService.updateDraft(question.id, {
         area: trimmedArea,
-        areaSlug: matchedArea?.slug ?? question.areaSlug ?? null,
+        areaSlug: resolvedAreaSlug || question.areaSlug || null,
         subject: subject.trim() || null,
         difficulty,
         contextText: trimmedContext || trimmedPrompt,
@@ -237,8 +255,8 @@ export function MyQuestionEditModal({
                   className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-none"
                 />
                 <datalist id="study-areas-suggestions">
-                  {studyAreas.map((studyArea) => (
-                    <option key={studyArea.slug} value={studyArea.title} />
+                  {availableAreas.map((studyArea) => (
+                    <option key={studyArea.slug} value={studyArea.name} />
                   ))}
                 </datalist>
               </label>

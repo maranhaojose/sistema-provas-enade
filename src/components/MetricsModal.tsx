@@ -8,14 +8,15 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import type { StudentProfile } from "../types/question";
-import type { SimuladoStats } from "../hooks/useSimulado";
-import { globalStudySummary, studyAreas } from "../data/areas";
+import type { StudentProfile, StudyArea } from "../types/question";
+import type { StudentStudySummary } from "../services/attempt.service";
 
 interface MetricsModalProps {
   readonly isOpen: boolean;
   readonly student: StudentProfile;
-  readonly stats: SimuladoStats;
+  readonly studySummary: StudentStudySummary;
+  readonly studyAreas: readonly StudyArea[];
+  readonly totalBankQuestions: number;
   readonly onClose: () => void;
   readonly onStartSimulado: () => void;
 }
@@ -26,7 +27,9 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export function MetricsModal({
   isOpen,
   student,
-  stats,
+  studySummary,
+  studyAreas,
+  totalBankQuestions,
   onClose,
   onStartSimulado,
 }: MetricsModalProps) {
@@ -52,16 +55,16 @@ export function MetricsModal({
 
   if (!isOpen) return null;
 
-  const totalAnswered = globalStudySummary.baseAnswered + stats.answered;
-  const totalCorrect = globalStudySummary.baseCorrect + stats.correct;
-  const overallAccuracy =
-    totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
-  const weeklyCurrent = globalStudySummary.weeklyGoalCurrent + stats.answered;
+  const totalAnswered = studySummary.totalAnswered;
+  const totalCorrect = studySummary.totalCorrect;
+  const overallAccuracy = studySummary.accuracyPercent;
+  const weeklyCurrent = studySummary.weeklyAnswered;
+  const weeklyTarget = studySummary.weeklyGoalTarget;
   const weeklyPercent = Math.min(
     100,
-    Math.round((weeklyCurrent / globalStudySummary.weeklyGoalTarget) * 100),
+    weeklyTarget > 0 ? Math.round((weeklyCurrent / weeklyTarget) * 100) : 0,
   );
-  const completedExams = globalStudySummary.completedExams + (stats.isFinished ? 1 : 0);
+  const completedExams = studySummary.completedExams;
 
   const dashOffset = CIRCUMFERENCE - (overallAccuracy / 100) * CIRCUMFERENCE;
 
@@ -134,7 +137,7 @@ export function MetricsModal({
               </p>
               <p className="mt-2 text-xs text-slate-400">
                 Você já resolveu <strong className="text-white">{totalAnswered}</strong> de{" "}
-                <strong className="text-white">{globalStudySummary.totalBankQuestions}</strong>{" "}
+                <strong className="text-white">{totalBankQuestions}</strong>{" "}
                 questões oficiais disponíveis no banco.
               </p>
             </div>
@@ -188,7 +191,7 @@ export function MetricsModal({
                 {weeklyPercent}%
               </p>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Meta ({weeklyCurrent}/{globalStudySummary.weeklyGoalTarget})
+                Meta ({weeklyCurrent}/{weeklyTarget})
               </p>
             </div>
           </div>
@@ -202,24 +205,30 @@ export function MetricsModal({
               <span className="text-[10px] font-semibold text-slate-400">Taxa de acerto</span>
             </div>
 
-            <ul className="mt-2.5 max-h-48 space-y-2.5 overflow-y-auto pr-1">
-              {studyAreas.map((area) => (
-                <li key={area.id} className="flex items-center gap-3 text-xs">
-                  <span className="w-40 truncate font-semibold text-slate-700 sm:w-48">
-                    {area.title}
-                  </span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-brand-500 to-emerald-500"
-                      style={{ width: `${area.accuracyPercent}%` }}
-                    />
-                  </div>
-                  <span className="w-10 text-right font-bold tabular-nums text-slate-700">
-                    {area.accuracyPercent}%
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {studyAreas.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-center text-xs font-medium text-slate-500">
+                Nenhuma disciplina com questões cadastradas no banco ainda.
+              </p>
+            ) : (
+              <ul className="mt-2.5 max-h-48 space-y-2.5 overflow-y-auto pr-1">
+                {studyAreas.map((area) => (
+                  <li key={area.id} className="flex items-center gap-3 text-xs">
+                    <span className="w-40 truncate font-semibold text-slate-700 sm:w-48">
+                      {area.title}
+                    </span>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-brand-500 to-emerald-500"
+                        style={{ width: `${area.accuracyPercent}%` }}
+                      />
+                    </div>
+                    <span className="w-10 text-right font-bold tabular-nums text-slate-700">
+                      {area.accuracyPercent}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Ações do modal */}

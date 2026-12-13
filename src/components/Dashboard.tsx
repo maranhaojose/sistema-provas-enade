@@ -16,28 +16,39 @@ import {
 import type {
   AnswerMap,
   AreaCategory,
+  Question,
   SimuladoNavigationContext,
   StudyArea,
 } from "../types/question";
 import type { AppUser } from "../types/user";
-import {
-  areaCategories,
-  availableYears,
-  globalStudySummary,
-  studyAreas,
-  yearQuestionsCount,
-} from "../data/areas";
-import { questions } from "../data/questions";
+import { areaCategories } from "../data/areas";
+import type { StudentStudySummary } from "../services/attempt.service";
 import { cn } from "../lib/utils";
 import { AreaCard } from "./AreaCard";
 
 interface DashboardProps {
   readonly user?: AppUser;
   readonly answers?: AnswerMap;
+  readonly questions: readonly Question[];
+  readonly studyAreas: readonly StudyArea[];
+  readonly availableYears: readonly number[];
+  readonly yearQuestionsCount: Readonly<Record<number, number>>;
+  readonly studySummary: StudentStudySummary;
+  readonly isCatalogLoading?: boolean;
   readonly onStartSimulado: (context?: SimuladoNavigationContext) => void;
 }
 
-export function Dashboard({ user, answers = {}, onStartSimulado }: DashboardProps) {
+export function Dashboard({
+  user,
+  answers = {},
+  questions,
+  studyAreas,
+  availableYears,
+  yearQuestionsCount,
+  studySummary,
+  isCatalogLoading = false,
+  onStartSimulado,
+}: DashboardProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<AreaCategory>("Todas as Áreas");
 
@@ -57,16 +68,12 @@ export function Dashboard({ user, answers = {}, onStartSimulado }: DashboardProp
       }
     }
 
-    const totalAnswered = globalStudySummary.baseAnswered + sessionAnswered;
-    const totalCorrect = globalStudySummary.baseCorrect + sessionCorrect;
-    const accuracyPercent =
-      totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+    const totalAnswered = studySummary.totalAnswered;
+    const accuracyPercent = studySummary.accuracyPercent;
 
     const weeklyTarget =
-      user?.role === "STUDENT"
-        ? user.weeklyGoalTarget
-        : globalStudySummary.weeklyGoalTarget;
-    const weeklyCurrent = globalStudySummary.weeklyGoalCurrent + sessionAnswered;
+      user?.role === "STUDENT" ? user.weeklyGoalTarget : studySummary.weeklyGoalTarget;
+    const weeklyCurrent = studySummary.weeklyAnswered;
     const weeklyProgressPercent = Math.min(
       100,
       weeklyTarget > 0 ? Math.round((weeklyCurrent / weeklyTarget) * 100) : 0,
@@ -81,33 +88,14 @@ export function Dashboard({ user, answers = {}, onStartSimulado }: DashboardProp
       weeklyCurrent,
       weeklyProgressPercent,
     };
-  }, [answers, user]);
-
-  const enrichedAreas = useMemo<StudyArea[]>(() => {
-    const answeredByAreaSlug: Record<string, number> = {};
-
-    for (const question of questions) {
-      if (answers[question.id]?.confirmed && question.areaSlug) {
-        answeredByAreaSlug[question.areaSlug] =
-          (answeredByAreaSlug[question.areaSlug] ?? 0) + 1;
-      }
-    }
-
-    return studyAreas.map((area) => ({
-      ...area,
-      answeredQuestions: Math.min(
-        area.totalQuestions,
-        area.answeredQuestions + (answeredByAreaSlug[area.slug] ?? 0),
-      ),
-    }));
-  }, [answers]);
+  }, [answers, questions, studySummary, user]);
 
   const filteredAreas = useMemo(() => {
     if (selectedCategory === "Todas as Áreas") {
-      return enrichedAreas;
+      return studyAreas;
     }
-    return enrichedAreas.filter((area) => area.category === selectedCategory);
-  }, [enrichedAreas, selectedCategory]);
+    return studyAreas.filter((area) => area.category === selectedCategory);
+  }, [studyAreas, selectedCategory]);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -420,11 +408,27 @@ export function Dashboard({ user, answers = {}, onStartSimulado }: DashboardProp
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredAreas.map((area) => (
-            <AreaCard key={area.id} area={area} onSelectArea={handleSelectArea} />
-          ))}
-        </div>
+        {isCatalogLoading ? (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center text-xs font-semibold text-slate-500 shadow-card">
+            Carregando disciplinas do banco de dados...
+          </div>
+        ) : filteredAreas.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-card">
+            <p className="text-sm font-bold text-slate-900">
+              Nenhuma disciplina disponível nesta categoria
+            </p>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              Assim que questões ou provas forem publicadas no banco de dados, as disciplinas
+              aparecerão aqui automaticamente.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredAreas.map((area) => (
+              <AreaCard key={area.id} area={area} onSelectArea={handleSelectArea} />
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );

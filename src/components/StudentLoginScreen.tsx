@@ -17,8 +17,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { StudentLoginCredentials } from "../types/auth";
-import { availableYears, studyAreas } from "../data/areas";
-import { questions } from "../data/questions";
 import {
   hasValidationErrors,
   validateEmail,
@@ -163,7 +161,7 @@ export function StudentLoginScreen({
                   </span>
                   <div>
                     <p className="text-xs font-bold text-white">
-                      Banco com {questions.length} questões oficiais
+                      Banco de questões oficiais do ENADE
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-300">
                       Questões reais organizadas com gabarito comentado passo a passo.
@@ -177,7 +175,7 @@ export function StudentLoginScreen({
                   </span>
                   <div>
                     <p className="text-xs font-bold text-white">
-                      {studyAreas.length} disciplinas e {availableYears.length} edições
+                      Disciplinas e edições anteriores
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-300">
                       Filtre por assunto, palavra-chave ou ano da prova para estudar com foco.

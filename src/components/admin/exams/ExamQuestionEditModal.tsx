@@ -8,7 +8,10 @@ import {
 } from "../../../schemas/exam.schema";
 import type { ExamQuestion } from "../../../types/exam";
 import type { AlternativeLetter } from "../../../types/question";
-import { studyAreas } from "../../../data/areas";
+import {
+  catalogService,
+  type AcademicAreaRecord,
+} from "../../../services/catalog.service";
 
 const LETTERS: readonly AlternativeLetter[] = ["A", "B", "C", "D", "E"];
 
@@ -35,6 +38,23 @@ export function ExamQuestionEditModal({
   onSave,
 }: ExamQuestionEditModalProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [availableAreas, setAvailableAreas] = useState<readonly AcademicAreaRecord[]>([]);
+
+  useEffect(() => {
+    if (!question) return;
+    let active = true;
+    void catalogService
+      .fetchAcademicAreas()
+      .then((areas) => {
+        if (active) setAvailableAreas(areas);
+      })
+      .catch(() => {
+        // Sugestões opcionais; o campo permite entrada livre.
+      });
+    return () => {
+      active = false;
+    };
+  }, [question]);
 
   const {
     register,
@@ -191,8 +211,8 @@ export function ExamQuestionEditModal({
                 className="h-10 w-full rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               />
               <datalist id="exam-question-areas">
-                {studyAreas.map((area) => (
-                  <option key={area.id} value={area.title} />
+                {availableAreas.map((area) => (
+                  <option key={area.id} value={area.name} />
                 ))}
               </datalist>
               {errors.area && (
