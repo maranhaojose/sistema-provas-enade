@@ -77,6 +77,12 @@ function parseBackendStatus(rawStatus?: string | null): {
   }
 
   const upper = rawStatus.trim().toUpperCase();
+  if (upper === "APPROVED") {
+    return { status: "PUBLISHED", rawStatus: upper };
+  }
+  if (upper === "PENDING_REVIEW") {
+    return { status: "PENDING", rawStatus: upper };
+  }
   if (VALID_STATUSES.includes(upper as EditorialStatus)) {
     return { status: upper as EditorialStatus, rawStatus: upper };
   }
@@ -297,6 +303,15 @@ export function filterProfessorQuestions(
   });
 }
 
+export interface QuestionCsvImportSummary {
+  readonly examsCreated: number;
+  readonly examsUpdated: number;
+  readonly questionsImported: number;
+  readonly questionsSkipped: number;
+  readonly areasSynced: number;
+  readonly sourceFileName: string;
+}
+
 export const questionService = {
   async listMine(options: ListMyQuestionsOptions = {}): Promise<ProfessorQuestion[]> {
     const params = new URLSearchParams();
@@ -374,6 +389,31 @@ export const questionService = {
       throw new Error("Resposta inválida ao cadastrar a questão.");
     }
     return normalizeProfessorQuestion(raw);
+  },
+
+  /**
+   * Professor aprovado importa um lote de questões a partir de um arquivo CSV.
+   */
+  async importCsv(
+    file: File,
+    publishImmediately = true,
+  ): Promise<QuestionCsvImportSummary> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("publishImmediately", String(publishImmediately));
+
+    const response = await apiRequest<{ summary?: QuestionCsvImportSummary }>(
+      "/questions/import-csv",
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+
+    if (!response.summary) {
+      throw new Error("Resposta inválida após importação do arquivo CSV.");
+    }
+    return response.summary;
   },
 
   async updateDraft(

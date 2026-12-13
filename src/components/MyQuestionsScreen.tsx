@@ -8,6 +8,7 @@ import {
   Eye,
   FileEdit,
   FilePlus2,
+  FileSpreadsheet,
   FileText,
   Filter,
   Loader2,
@@ -38,6 +39,7 @@ import {
   RejectionReasonAlert,
   getEditorialStatusDescription,
 } from "./EditorialStatusBadge";
+import { ImportQuestionsCsvModal } from "./ImportQuestionsCsvModal";
 import { MyQuestionDetailModal } from "./MyQuestionDetailModal";
 import { MyQuestionEditModal } from "./MyQuestionEditModal";
 
@@ -45,6 +47,7 @@ interface MyQuestionsScreenProps {
   readonly user: AppUser;
   readonly onNavigateHome: () => void;
   readonly onNavigateCreateQuestion: () => void;
+  readonly onQuestionsChanged?: () => void;
 }
 
 function formatDate(isoDate: string): string {
@@ -74,6 +77,7 @@ export function MyQuestionsScreen({
   user,
   onNavigateHome,
   onNavigateCreateQuestion,
+  onQuestionsChanged,
 }: MyQuestionsScreenProps) {
   const [questions, setQuestions] = useState<ProfessorQuestion[]>([]);
   const [filters, setFilters] = useState<ProfessorQuestionFilters>(
@@ -91,6 +95,7 @@ export function MyQuestionsScreen({
   const [deletingQuestion, setDeletingQuestion] = useState<ProfessorQuestion | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [submittingReviewId, setSubmittingReviewId] = useState<string | null>(null);
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
 
   const isProfessor = user.role === "PROFESSOR";
   const expectedAuthorIds = useMemo(
@@ -289,6 +294,7 @@ export function MyQuestionsScreen({
         tone: "success",
         message: "Questão removida da sua listagem com sucesso.",
       });
+      onQuestionsChanged?.();
     } catch (deleteError: unknown) {
       setActionFeedback({
         tone: "error",
@@ -301,6 +307,17 @@ export function MyQuestionsScreen({
     } finally {
       setIsDeleting(false);
     }
+  };
+
+  const handleImportCsv = async (file: File, publishImmediately: boolean) => {
+    const summary = await questionService.importCsv(file, publishImmediately);
+    setActionFeedback({
+      tone: "success",
+      message: `CSV importado (${summary.sourceFileName}): ${summary.questionsImported} questão(ões) adicionada(s), ${summary.questionsSkipped} duplicada(s) ignorada(s) e ${summary.areasSynced} disciplina(s) sincronizada(s).`,
+    });
+    await loadMyQuestions();
+    onQuestionsChanged?.();
+    return summary;
   };
 
   if (!isProfessor) {
@@ -362,6 +379,20 @@ export function MyQuestionsScreen({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsCsvModalOpen(true)}
+            disabled={!user.isVerified}
+            title={
+              user.isVerified
+                ? "Importar questões em lote via arquivo CSV"
+                : "Aguarde aprovação da Administração para enviar questões via CSV"
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+            Importar CSV
+          </button>
           <button
             type="button"
             onClick={onNavigateCreateQuestion}
@@ -966,6 +997,11 @@ export function MyQuestionsScreen({
           </div>
         </div>
       )}
+      <ImportQuestionsCsvModal
+        isOpen={isCsvModalOpen}
+        onClose={() => setIsCsvModalOpen(false)}
+        onImport={handleImportCsv}
+      />
     </main>
   );
 }

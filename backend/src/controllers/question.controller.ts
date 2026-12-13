@@ -1,5 +1,5 @@
 import { FastifyReply, FastifyRequest } from "fastify";
-import { Prisma, QuestionStatus, UserRole } from "@prisma/client";
+import { ExamStatus, Prisma, QuestionStatus, UserRole } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import {
   getQuestionParamsSchema,
@@ -8,6 +8,7 @@ import {
   upsertQuestionSchema,
 } from "../schemas/question.schema.js";
 import { recordAuditLog } from "../services/audit-log.js";
+import { parseQuestionsCsv } from "../services/csv-importer.js";
 
 function toAreaSlug(area: string): string {
   return area
@@ -535,4 +536,209 @@ export async function seedInitialQuestionsHandler(
     examId: exam.id,
     questionsInserted: sampleQuestions.length,
   });
+}
+
+export async function importQuestionsCsvHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  if (!request.isMultipart()) {
+    reply.status(400).send({
+      error: "ValidationError",
+      message: "Envie os dados em formato multipart/form-data com o arquivo CSV.",
+    });
+    return;
+  }
+
+  let fileBuffer: Buffer | null = null;
+  let fileName = "questoes.csv";
+  let publishImmediately = true;
+
+  for await (const part of request.parts()) {
+    if (part.type === "file") {
+      if (part.fieldname === "file") {
+        fileName = part.filename || "questoes.csv";
+        fileBuffer = await part.toBuffer();
+      } else {
+        await part.toBuffer();
+      }
+    } else if (part.fieldname === "publishImmediately") {
+      const value = String(part.value ?? "").trim().toLowerCase();
+      publishImmediately = value !== "false" && value !== "0";
+    }
+  }
+
+  if (!fileBuffer || fileBuffer.length === 0) {
+    reply.status(400).send({
+      error: "ValidationError",
+      message: "Arquivo CSV ausente ou vazio. Selecione um arquivo .csv válido.",
+    });
+    return;
+  }
+
+  const csvText = fileBuffer.toString("utf-8");
+  const { rows, errors } = parseQuestionsCsv(csvText);
+
+  if (errors.length > 0) {
+    reply.status(400).send({
+      error: "ValidationError",
+      message: `Foram encontrados ${errors.length} erro(s) no CSV (ex.: linha ${errors[0].lineNumber}: ${errors[0].message}).`,
+      details: {
+        csvErrors: errors.slice(0, 20),
+      },
+    });
+    return;
+  }
+
+  if (rows.length === 0) {
+    reply.status(400).send({
+      error: "ValidationError",
+      message: "Nenhuma questão válida encontrada no arquivo CSV.",
+    });
+    return;
+  }
+
+  const groupedByExam = new Map<string, (typeof rows)[number][]>();
+  for (const row of rows) {
+    const key = `${row.examTitle}::${row.year}::${row.course}`;
+    const list = groupedByExam.get(key) ?? [];
+    list.push(row);
+    groupedByExam.set(key, list);
+  }
+
+  const uniqueAreas = new Map<string, string>();
+  for (const row of rows) {
+    if (!uniqueAreas.has(row.areaSlug)) {
+      uniqueAreas.set(row.areaSlug, row.area);
+    }
+  }
+
+  const summary = await prisma.$transaction(
+    async (tx) => {
+      for (const [slug, name] of uniqueAreas.entries()) {
+        await tx.academicArea.upsert({
+          where: { slug },
+          create: { slug, name, isActive: true },
+          update: { isActive: true },
+        });
+      }
+
+      let examsCreated = 0;
+      let examsUpdated = 0;
+      let questionsImported = 0;
+      let questionsSkipped = 0;
+
+      for (const examRows of groupedByExam.values()) {
+        const sample = examRows[0];
+        let exam = await tx.exam.findFirst({
+          where: {
+            title: sample.examTitle,
+            year: sample.year,
+            course: sample.course,
+            deletedAt: null,
+          },
+          include: {
+            questions: {
+              where: { deletedAt: null },
+              select: { number: true },
+            },
+          },
+        });
+
+        if (!exam) {
+          exam = await tx.exam.create({
+            data: {
+              title: sample.examTitle,
+              year: sample.year,
+              course: sample.course,
+              description: `Importada via CSV (${fileName}).`,
+              sourceFileName: fileName,
+              status: publishImmediately ? ExamStatus.PUBLISHED : ExamStatus.DRAFT,
+              publishedAt: publishImmediately ? new Date() : null,
+            },
+            include: {
+              questions: {
+                where: { deletedAt: null },
+                select: { number: true },
+              },
+            },
+          });
+          examsCreated += 1;
+        } else {
+          if (publishImmediately && exam.status !== ExamStatus.PUBLISHED) {
+            await tx.exam.update({
+              where: { id: exam.id },
+              data: {
+                status: ExamStatus.PUBLISHED,
+                publishedAt: exam.publishedAt ?? new Date(),
+              },
+            });
+          }
+          examsUpdated += 1;
+        }
+
+        const existingNumbers = new Set(exam.questions.map((q) => q.number));
+        for (const row of examRows) {
+          if (existingNumbers.has(row.number)) {
+            questionsSkipped += 1;
+            continue;
+          }
+
+          await tx.question.create({
+            data: {
+              examId: exam.id,
+              authorId: request.user.profileId,
+              number: row.number,
+              area: row.area,
+              areaSlug: row.areaSlug,
+              difficulty: row.difficulty,
+              contextText: row.contextText,
+              supportText: row.supportText,
+              prompt: row.prompt,
+              correctLetter: row.correctLetter,
+              explanation: row.explanation,
+              status: publishImmediately ? QuestionStatus.APPROVED : QuestionStatus.DRAFT,
+              alternatives: {
+                create: row.alternatives.map((alt) => ({
+                  letter: alt.letter,
+                  text: alt.text,
+                })),
+              },
+            },
+          });
+          existingNumbers.add(row.number);
+          questionsImported += 1;
+        }
+
+        await recordAuditLog(
+          {
+            actorId: request.user.sub,
+            actorRole: request.user.role,
+            action: "QUESTIONS_CSV_IMPORTED",
+            entityType: "Exam",
+            entityId: exam.id,
+            metadata: {
+              title: exam.title,
+              sourceFileName: fileName,
+              publishImmediately,
+              rowsInGroup: examRows.length,
+            },
+          },
+          tx,
+        );
+      }
+
+      return {
+        examsCreated,
+        examsUpdated,
+        questionsImported,
+        questionsSkipped,
+        areasSynced: uniqueAreas.size,
+        sourceFileName: fileName,
+      };
+    },
+    { timeout: 30_000 },
+  );
+
+  reply.status(201).send({ summary });
 }

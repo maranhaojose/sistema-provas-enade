@@ -19,7 +19,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
-    "prisma:seed:test": "tsx prisma/seed-test-users.ts"
+    "prisma:seed:test": "tsx prisma/seed-test-users.ts",
+    "import:csv": "tsx prisma/import-csv.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

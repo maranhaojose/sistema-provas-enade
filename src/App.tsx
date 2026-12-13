@@ -501,6 +501,9 @@ function AppContent() {
             user={user}
             onNavigateHome={handleNavigateHome}
             onNavigateCreateQuestion={handleNavigateCreateQuestion}
+            onQuestionsChanged={() => {
+              void refreshCatalog();
+            }}
           />
         ) : activeView === "create-question" ? (
           <CreateQuestionScreen

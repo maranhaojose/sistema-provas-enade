@@ -1,4 +1,14 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { prisma } from "../lib/prisma.js";
+
+async function isProfessorVerifiedInDb(profileId: string): Promise<boolean> {
+  if (!profileId) return false;
+  const profile = await prisma.professorProfile.findUnique({
+    where: { id: profileId },
+    select: { isVerified: true },
+  });
+  return Boolean(profile?.isVerified);
+}
 
 /** Exige perfil de Aluno autenticado. */
 export async function requireStudent(
@@ -13,12 +23,12 @@ export async function requireStudent(
   }
 }
 
-/** Exige perfil de Professor com cadastro validado pela Administração. */
+/** Exige perfil de Professor com cadastro validado pela Administração (ou Admin). */
 export async function requireVerifiedProfessor(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { role, isVerified } = request.user;
+  const { role, profileId } = request.user;
 
   if (role !== "PROFESSOR" && role !== "ADMIN") {
     reply.status(403).send({
@@ -28,11 +38,39 @@ export async function requireVerifiedProfessor(
     return;
   }
 
-  if (role === "PROFESSOR" && !isVerified) {
+  if (role === "PROFESSOR") {
+    const verified = await isProfessorVerifiedInDb(profileId);
+    if (!verified) {
+      reply.status(403).send({
+        error: "ProfessorNotVerified",
+        message:
+          "Seu perfil docente ainda aguarda validação da Coordenação/Administração para publicar ou editar questões.",
+      });
+    }
+  }
+}
+
+/** Exige exclusivamente perfil de Professor aprovado pela Administração. */
+export async function requireVerifiedProfessorOnly(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const { role, profileId } = request.user;
+
+  if (role !== "PROFESSOR") {
+    reply.status(403).send({
+      error: "Forbidden",
+      message: "O envio de questões via CSV é exclusivo para professores aprovados pela Administração.",
+    });
+    return;
+  }
+
+  const verified = await isProfessorVerifiedInDb(profileId);
+  if (!verified) {
     reply.status(403).send({
       error: "ProfessorNotVerified",
       message:
-        "Seu perfil docente ainda aguarda validação da Coordenação/Administração para publicar ou editar questões.",
+        "Seu perfil docente ainda aguarda aprovação da Administração para enviar questões via CSV.",
     });
   }
 }

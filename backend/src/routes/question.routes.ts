@@ -3,6 +3,7 @@ import {
   createQuestionHandler,
   deleteQuestionHandler,
   getQuestionByIdHandler,
+  importQuestionsCsvHandler,
   listMyQuestionsHandler,
   listQuestionsHandler,
   seedInitialQuestionsHandler,
@@ -13,6 +14,7 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 import {
   requireAdmin,
   requireVerifiedProfessor,
+  requireVerifiedProfessorOnly,
 } from "../middlewares/rbac.middleware.js";
 
 export async function questionRoutes(fastify: FastifyInstance): Promise<void> {
@@ -33,6 +35,12 @@ export async function questionRoutes(fastify: FastifyInstance): Promise<void> {
     "/questions",
     { preHandler: [authenticate, requireVerifiedProfessor] },
     createQuestionHandler,
+  );
+  // Importação em lote via CSV: exclusivamente Professor aprovado pela Administração
+  fastify.post(
+    "/questions/import-csv",
+    { preHandler: [authenticate, requireVerifiedProfessorOnly] },
+    importQuestionsCsvHandler,
   );
   fastify.put(
     "/questions/:id",
